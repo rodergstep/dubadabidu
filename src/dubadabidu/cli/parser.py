@@ -13,7 +13,7 @@ def build_parser() -> argparse.ArgumentParser:
                                     "evaluate", "review", "tune", "prep",
                                     "preamble", "batch", "autopilot",
                                     "verdicts", "bakeoff", "remote", "refit",
-                                    "migrate"])
+                                    "migrate", "dub"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--langs", default=None)
     ap.add_argument("--from", dest="from_stage", default="s1_extract",
@@ -58,6 +58,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--apply", action="store_true",
                     help="`migrate`: write the changes (default: a dry run "
                          "that only lists them)")
+    ap.add_argument("--events", default=None,
+                    help="`dub`: write JSON-lines progress events here; '-' "
+                         "is stdout, and then everything else goes to stderr")
     ap.add_argument("--budget", type=float, default=None,
                     help="hard USD cap for `remote` (auto-destroys the instance); "
                          "default remote.budget_usd")

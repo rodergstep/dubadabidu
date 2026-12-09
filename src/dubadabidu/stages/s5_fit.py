@@ -153,7 +153,7 @@ def run(cfg: Config, video: str, langs: list[str]) -> None:
             # slot <= 0 regardless. Paid twice, over and over, for audio that
             # cannot be placed by construction. The overflow branch is below this
             # block, not inside it, so flagging is unaffected.
-            if slot > 0 and verdict == "no":
+            if slot > 0 and verdict == "no" and f.llm_shorten:
                 # emergency rescue: every pre-generated variant overflows, so
                 # ask the LLM for rewrites under a char budget derived from the
                 # measured pace of the best candidate. Degrades to the overflow

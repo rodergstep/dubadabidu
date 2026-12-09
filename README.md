@@ -217,6 +217,7 @@ dubadabidu preamble <video>                pass 1: s1 + s2 + reference candidate
                                            pass 2: s3 for one language + reference pick (synthesizes)
 dubadabidu qc | report | evaluate | review <video>
 dubadabidu verdicts <video> <export.json>  write review-page verdicts back
+dubadabidu dub <job.json> [--events -]     voice text another app already approved (see below)
 dubadabidu batch [video...]                per-video × per-language matrix
 dubadabidu autopilot <video...>            spec-driven accept/fix loop (docs/AUTOPILOT.md)
 dubadabidu refit                           propose qc weights from your ratings (never applies them)
@@ -253,6 +254,43 @@ dubadabidu picks the directory in this order:
 3. the nearest directory above the current one that holds `config.yaml`.
 
 `doctor` prints which one it used. `python -m dubadabidu` is the same CLI.
+
+## Dubbing approved text from another app
+
+`dubadabidu dub job.json` is the entry point for a host app that owns the
+transcript and the translations and has already put them through review
+(artvision-intl is the first). It never transcribes or translates: it runs s1
+for the background bed, then s4 to s7 (s8 only with `options.mux`), so the dub
+speaks the approved text and nothing else.
+
+```json
+{
+  "version": 1,
+  "job_id": "yt-dQw4w9WgXcQ",
+  "source": {"media": "/abs/lesson.m4a", "language": "uk"},
+  "voice": {"reference_wav": "/abs/me.wav", "reference_text": "..."},
+  "segments": [{"id": "s1", "start": 0.0, "end": 2.4, "text": "Привіт"}],
+  "targets": {"en": [{"id": "s1", "text": "Hi", "variants": []}]},
+  "options": {"allow_llm_shorten": false, "mux": false, "output_dir": "/abs/out"}
+}
+```
+
+- **The contract** is `src/dubadabidu/core/job.py`. Every target must
+  translate every segment; segments are in time order and do not overlap;
+  unknown keys fail. Relative paths are relative to the job file.
+- **Wording stays approved:** with `allow_llm_shorten: false`, the default, a
+  segment that does not fit its slot even with its `variants` is flagged
+  `overflow` instead of being rewritten by an LLM.
+- **Re-submits are incremental:** the same `job_id` reuses `work/<job_id>/`,
+  so only segments whose text or timing changed are synthesized again.
+- **Progress:** `--events -` writes one JSON object per line to stdout
+  (`job_start`, `stage_start`, `stage_done`, `job_done`, `job_failed`) and moves
+  every other output to stderr. `--events FILE` appends them to a file.
+- **Result:** `result.json` in the output directory (default
+  `work/<job_id>/out/`) lists each language's files (`dub_<lang>.m4a`, the
+  vocals-only WAV, the SRT) and, per segment, the fit verdict, the text actually
+  spoken, the placed timing and `needs_review`, which is set when the dub speaks
+  a shorter variant, overflowed, or drifted past its budget.
 
 ## Configuration
 

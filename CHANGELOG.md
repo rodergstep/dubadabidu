@@ -10,6 +10,15 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
 ## [Unreleased]
 
 ### Added
+- `dubadabidu dub <job.json>`: voices transcript and translations that a host
+  app already approved (contract: `core/job.py`). Runs s1 and s4 to s7 (s8 with
+  `options.mux`), never s2 or s3; writes `result.json` with per-segment fit,
+  spoken text and a `needs_review` flag; `--events -` streams JSON-lines
+  progress on stdout. A re-submit with the same `job_id` re-synthesizes only
+  changed segments.
+- `fit.llm_shorten` (default true): off, s5 flags a segment that no variant
+  fits as overflow instead of asking the LLM for new wording. A dub job turns
+  it off unless `options.allow_llm_shorten` is set.
 - Russian input: `source_language: uk | ru` (the schema rejects anything else)
   and the `config.source-ru.yaml` overlay. The translation prompts, the terms
   extraction, the shortening step and the adequacy judge name the configured
