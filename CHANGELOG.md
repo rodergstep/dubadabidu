@@ -94,6 +94,10 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   when edge stands in for the configured engine; a language routed to edge on
   purpose (`tts.engine_by_lang`) is the real dub. Verdict ingestion still refuses every edge
   language.
+- `lab/bakeoff.py` (824 lines) is a package, `lab/bakeoff/`: `variants`
+  (incumbent, gate, row keys, grids), `scoring`, `tuning` (tune-lite),
+  `scorecard` (results and reports) and `runner` (`run`). No behaviour change;
+  `dubadabidu bakeoff` and its reports are unchanged.
 
 ### Removed
 - The RunPod provider, `docker/Dockerfile` and the GHCR image workflow

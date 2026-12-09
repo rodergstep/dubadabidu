@@ -45,7 +45,7 @@ def test_engine_by_lang_overrides_the_table() -> None:
 
 def test_a_bakeoff_candidate_is_its_engine_for_every_language() -> None:
     from dubadabidu.core.manifest import resolve_engine
-    from dubadabidu.lab.bakeoff import _engine_cfg
+    from dubadabidu.lab.bakeoff.variants import _engine_cfg
     from tests.cfgs import settings
     t = _engine_cfg(settings().tts, "qwen")
     assert [resolve_engine(t, x) for x in ("uk", "en", "ru")] == ["qwen"] * 3

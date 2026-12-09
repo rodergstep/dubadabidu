@@ -19,7 +19,7 @@ import json
 import sys
 from pathlib import Path
 
-from dubadabidu.lab.bakeoff import _grid_points, _fmt_point
+from dubadabidu.lab.bakeoff.variants import _fmt_point, _grid_points
 
 
 def build(wd: Path, lang: str, variant: str) -> Path:
