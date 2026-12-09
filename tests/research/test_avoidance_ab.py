@@ -33,7 +33,7 @@ def test_the_text_variant_key_is_scoped_to_its_only_consumer():
     """`bakeoff.text_variant`, never `tts.text_variant`. A tts.* key would look
     like it changed what production synthesizes while only the bake-off read it
     — the shape of qc.eval.weights ranking nothing for weeks."""
-    src = (source("dubadabidu.lab.bakeoff")).read_text(encoding="utf-8")
+    src = (source("dubadabidu.lab.bakeoff.runner")).read_text(encoding="utf-8")
     assert "bcfg.text_variant" in src          # read off the bakeoff block only
     for f in ("src/dubadabidu/stages/s4_synthesize.py",
               "src/dubadabidu/stages/s5_fit.py",
@@ -45,7 +45,7 @@ def test_the_text_variant_key_is_scoped_to_its_only_consumer():
 
 
 def test_a_segment_without_an_alternative_falls_back_to_shipped():
-    src = (source("dubadabidu.lab.bakeoff")).read_text(encoding="utf-8")
+    src = (source("dubadabidu.lab.bakeoff.runner")).read_text(encoding="utf-8")
     block = src[src.index("bakeoff.text_variant selects"):]
     block = block[:block.index("\n\n")]
     assert 'or u["tr"][lang].get("fitted_text")' in block, \

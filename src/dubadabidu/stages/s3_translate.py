@@ -212,8 +212,8 @@ def _avoid_block(cfg: Config, lang: str, mandatory: str) -> str:
 def _measured_cps(cfg: Config, lang: str, min_samples: int = 10) -> float | None:
     """Median TTS speaking rate (chars/second) measured from past synths of
     this language across all work/*/manifest.json. The prompt's char bound is
-    relative to UKRAINIAN length — a poor proxy for how long the TARGET text
-    takes to speak (German runs long, English short). A measured budget lets
+    relative to SOURCE length (uk or ru) — a poor proxy for how long the
+    TARGET text takes to speak (German runs long, English short). A measured budget lets
     the LLM aim at the actual slot instead of guessing.
 
     Samples are filtered to the engine that will synthesize THIS run (edge
