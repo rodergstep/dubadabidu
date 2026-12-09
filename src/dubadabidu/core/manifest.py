@@ -89,6 +89,8 @@ class Utterance(TypedDict, total=False):
     end: float
     text_src: str         # transcript in cfg source_language (was text_uk)
     tr: dict[str, Translation]
+    speaker: str          # multi-speaker jobs only (workflows/job.py)
+    tts_overrides: dict   # that speaker's voice, over the manifest's own
 
 
 class TtsOverrides(TypedDict, total=False):

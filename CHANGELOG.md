@@ -10,6 +10,10 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
 ## [Unreleased]
 
 ### Added
+- Multi-speaker dub jobs: `speakers` maps a label to a voice and each segment
+  may name its `speaker`. s4 and s5 synthesize a segment with its own
+  `tts_overrides` (the cache key includes the voice), and `result.json`
+  reports each segment's speaker.
 - A consent-gated voice library (`review/voices.py`, `dubadabidu voices`,
   `/v1/voices`): a voice is stored only when Whisper hears the speaker read a
   consent statement naming themselves and ECAPA matches that recording to the

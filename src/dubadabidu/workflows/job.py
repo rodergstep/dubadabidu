@@ -34,7 +34,7 @@ from typing import IO
 
 from dubadabidu.core import manifest as M
 from dubadabidu.core.config.schema import Config, derive
-from dubadabidu.core.job import Job
+from dubadabidu.core.job import Job, Voice
 from dubadabidu.review import voices
 from dubadabidu.stages import (s1_extract, s4_synthesize, s5_fit, s6_mix,
                                s7_subtitles, s8_mux)
@@ -100,11 +100,13 @@ def build_manifest(job: Job, duration: float, old: dict | None) -> dict:
     whose text and variants are unchanged since `old` keeps its whole entry
     (takes, fit, human verdicts); anything else starts fresh."""
     prev = {u["id"]: u for u in (old or {}).get("utterances", [])}
+    speaker_overrides = {label: _overrides(v) for label, v in job.speakers.items()}
     utterances = []
     for seg in job.segments:
         p = prev.get(seg.id)
         same_src = p is not None and (p.get("start"), p.get("end"),
-                                      p.get("text_src")) == (seg.start, seg.end, seg.text)
+                                      p.get("text_src"), p.get("speaker")) \
+            == (seg.start, seg.end, seg.text, seg.speaker)
         tr: dict[str, dict] = {}
         for lang, rows in job.targets.items():
             row = next(r for r in rows if r.id == seg.id)
@@ -115,8 +117,12 @@ def build_manifest(job: Job, duration: float, old: dict | None) -> dict:
                 tr[lang] = kept
             else:
                 tr[lang] = fresh
-        utterances.append({"id": seg.id, "start": seg.start, "end": seg.end,
-                           "text_src": seg.text, "tr": tr})
+        u = {"id": seg.id, "start": seg.start, "end": seg.end,
+             "text_src": seg.text, "tr": tr}
+        if seg.speaker is not None:
+            u["speaker"] = seg.speaker
+            u["tts_overrides"] = speaker_overrides[seg.speaker]
+        utterances.append(u)
     man: dict = {"video": job.source.media, "duration": duration,
                  "stages": {"s2": "done", **{f"s3_{l}": "done" for l in job.langs}},
                  "utterances": utterances, "job_id": job.job_id}
@@ -127,10 +133,14 @@ def build_manifest(job: Job, duration: float, old: dict | None) -> dict:
 
 
 def voice_overrides(job: Job, root: Path | str = ".") -> dict:
-    """The job's voice as manifest tts_overrides. Both forms empty
-    engine_reference: an engine with its own configured clip (ESpeech, in
-    config.gpu.yaml) would otherwise speak in the project owner's voice."""
-    v = job.voice
+    """The job's voice as manifest tts_overrides."""
+    return _overrides(job.voice, root)
+
+
+def _overrides(v: Voice, root: Path | str = ".") -> dict:
+    """A voice as tts_overrides. Both forms empty engine_reference: an engine
+    with its own configured clip (ESpeech, in config.gpu.yaml) would
+    otherwise speak in the project owner's voice."""
     if v.voice_id:
         return voices.resolve(v.voice_id, root)
     if v.reference_wav:
@@ -176,7 +186,7 @@ def collect(cfg: Config, job: Job, video: str, out: Path) -> dict:
                 or tr.get("fitted_text", tr["text"]) != tr["text"]
             needs_review += review
             segs.append({
-                "id": u["id"], "fit": fit, "tempo": tr.get("tempo"),
+                "id": u["id"], "speaker": u.get("speaker"), "fit": fit, "tempo": tr.get("tempo"),
                 "spoken_text": tr.get("fitted_text", tr["text"]),
                 "placed_start": tr.get("placed_start"),
                 "placed_end": tr.get("placed_end"),

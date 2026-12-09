@@ -284,6 +284,11 @@ speaks the approved text and nothing else.
 - **Wording stays approved:** with `allow_llm_shorten: false`, the default, a
   segment that does not fit its slot even with its `variants` is flagged
   `overflow` instead of being rewritten by an LLM.
+- **Several speakers:** `"speakers": {"guest": {"voice_id": "..."}}` maps a
+  speaker label to a voice, and a segment names its label in `"speaker"`.
+  Segments without a speaker use `voice`. The labels come from the host's
+  diarization. Segments still must not overlap, so the host splits crosstalk
+  into turns.
 - **Re-submits are incremental:** the same `job_id` reuses `work/<job_id>/`,
   so only segments whose text or timing changed are synthesized again.
 - **Progress:** `--events -` writes one JSON object per line to stdout
