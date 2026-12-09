@@ -15,6 +15,11 @@ child processes, to stderr):
     {"event": "job_done", "result": "/abs/out/result.json", "needs_review": 3}
     {"event": "job_failed", "stage": "s5_fit", "error": "..."}
 
+Synthesis (s4 + s5) runs where `options.compute` says (`plan_compute`):
+locally when this machine can, else on a rented Vast.ai instance through
+infra/remote, as `remote run` does. Then it is one step in the events:
+`{"event": "stage_start", "stage": "s4_synthesize+s5_fit", "where": "remote"}`.
+
 Re-submitting a job with the same job_id reuses work/<job_id>/: segments
 whose text did not change keep their takes (the content-hash cache), so
 fixing three sentences re-synthesizes three sentences.
@@ -28,7 +33,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import IO
 
@@ -40,6 +45,9 @@ from dubadabidu.stages import (s1_extract, s4_synthesize, s5_fit, s6_mix,
                                s7_subtitles, s8_mux)
 
 log = logging.getLogger("dubadabidu.job")
+
+GPU_MIN_VRAM_GB = 16            # the Vast offer search's floor (config.gpu.yaml)
+POD_STAGES = ("s4_synthesize", "s5_fit")
 
 RESULT_VERSION = 1
 # fit verdicts a human should hear before the track is published: the dub
@@ -199,9 +207,123 @@ def collect(cfg: Config, job: Job, video: str, out: Path) -> dict:
             "needs_review": needs_review}
 
 
-def run(cfg: Config, job: Job, events: Events) -> Path:
+def _cuda_vram_gb() -> float:
+    """Memory of the first CUDA GPU, 0 when there is none (or no torch)."""
+    try:
+        import torch
+        if not torch.cuda.is_available():
+            return 0.0
+        return torch.cuda.get_device_properties(0).total_memory / 1024 ** 3
+    except Exception:
+        return 0.0
+
+
+def local_synthesis(cfg: Config, job: Job, vram_gb: float | None = None) -> str | None:
+    """None when this machine can synthesize the job, else why not."""
+    from dubadabidu.engines.tts import engine_available
+    t = cfg.tts
+    engines = {M.resolve_engine(t, lang) for lang in job.langs}
+    missing = sorted(e for e in engines if not engine_available(e, t))
+    if missing:
+        return f"engine(s) not installed here: {', '.join(missing)}"
+    if engines <= {"edge"}:
+        return None                      # a network service: no GPU needed
+    vram = _cuda_vram_gb() if vram_gb is None else vram_gb
+    if vram < GPU_MIN_VRAM_GB:
+        return (f"no CUDA GPU with {GPU_MIN_VRAM_GB} GB here"
+                + (f" (found {vram:.0f} GB)" if vram else ""))
+    return None
+
+
+def plan_compute(cfg: Config, job: Job, env: dict[str, str] | None = None,
+                 vram_gb: float | None = None) -> str:
+    """'local' or 'remote' for s4+s5, per options.compute. Raises SystemExit
+    with the reason when the asked-for place cannot work."""
+    env = dict(os.environ) if env is None else env
+    want = job.options.compute
+    why_not_local = local_synthesis(cfg, job, vram_gb) if want != "remote" else "asked"
+    if want == "local":
+        if why_not_local:
+            raise SystemExit(f"options.compute is local, but {why_not_local}")
+        return "local"
+    if want == "auto" and not why_not_local:
+        return "local"
+    if not env.get("VAST_API_KEY"):
+        raise SystemExit(
+            ("cannot synthesize here (" + why_not_local + ") and "
+             if want == "auto" else "options.compute is remote, but ")
+            + "VAST_API_KEY is not set for a rented GPU")
+    if not cfg.remote.engine_setup:
+        raise SystemExit("remote synthesis needs the GPU profile: run with "
+                         "--overlay config.gpu.yaml")
+    if want == "auto":
+        log.info("synthesis goes to a rented GPU: %s", why_not_local)
+    return "remote"
+
+
+def stage_voices(man: dict, wd: Path) -> None:
+    """Copy every reference clip the manifest names into work/<job>/voices/,
+    named by content, and point the manifest at the copy. The GPU instance
+    receives work/<job>/ but nothing else of this machine (not voices/, not
+    an absolute path), and a content-named copy keeps cache keys stable."""
+    import hashlib
+    staged: dict[str, str] = {}
+
+    def stage(over: dict | None) -> None:
+        src = (over or {}).get("reference_wav")
+        if not src:
+            return
+        if src not in staged:
+            data = Path(src).read_bytes()
+            dest = wd / "voices" / f"{hashlib.sha256(data).hexdigest()[:12]}{Path(src).suffix}"
+            if not dest.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
+            staged[src] = str(dest)
+        over["reference_wav"] = staged[src]
+
+    stage(man.get("tts_overrides"))
+    for u in man["utterances"]:
+        stage(u.get("tts_overrides"))
+
+
+def job_overlay(cfg: Config, job: Job, wd: Path) -> str:
+    """The job's config changes as an overlay file in work/<job>/, so the GPU
+    instance (which reads files, not this process) applies them too."""
+    import yaml
+    p = wd / "job.overlay.yaml"
+    p.write_text(yaml.safe_dump({"source_language": job.source.language,
+                                 "fit": {"llm_shorten": job.options.allow_llm_shorten}}),
+                 encoding="utf-8")
+    try:                    # the pod resolves overlays against ITS project root
+        return str(p.resolve().relative_to(Path.cwd().resolve()))
+    except ValueError:
+        return str(p)
+
+
+def _remote_synthesis(cfg: Config, job: Job, video: str,
+                      overlays: Sequence[str]) -> None:
+    from dubadabidu.infra.remote import orchestrator
+    wd = M.video_workdir(cfg, video)
+    ok = orchestrator.remote_run(
+        cfg, [video], job.langs, "run", job.options.budget_usd,
+        overlays=[*overlays, job_overlay(cfg, job, wd)],
+        stages=f"--from {POD_STAGES[0]} --to {POD_STAGES[-1]}")
+    done = M.load(cfg, video).get("stages", {})
+    unfinished = [f"{st.split('_')[0]}_{lang}" for st in POD_STAGES
+                  for lang in job.langs
+                  if done.get(f"{st.split('_')[0]}_{lang}") != "done"]
+    if not ok or unfinished:
+        raise SystemExit("remote synthesis did not finish"
+                         + (f" ({', '.join(unfinished)})" if unfinished else "")
+                         + "; re-submit to resume from the cache")
+
+
+def run(cfg: Config, job: Job, events: Events,
+        overlays: Sequence[str] = ()) -> Path:
     """Run the job; returns the result.json path. Raises on failure, after
-    emitting job_failed."""
+    emitting job_failed. `overlays` are the caller's, forwarded to a GPU
+    instance if synthesis goes there."""
     media = job.source.media
     if not Path(media).exists():
         raise SystemExit(f"source.media not found: {media}")
@@ -209,21 +331,38 @@ def run(cfg: Config, job: Job, events: Events) -> Path:
         raise SystemExit("options.mux needs a video file; source.media has no "
                          "video stream")
     cfg = job_config(cfg, job)
+    try:
+        where = plan_compute(cfg, job)
+    except SystemExit as e:      # the host reads why from the event stream
+        events.emit("job_failed", stage="plan", error=str(e))
+        raise
     video = job_video(cfg, job)
     old = None
     mp = M.manifest_path(cfg, video)
     if mp.exists():
         old = json.loads(mp.read_text(encoding="utf-8"))
-    M.save(cfg, video, build_manifest(job, _duration(media), old))
+    man = build_manifest(job, _duration(media), old)
+    stage_voices(man, M.video_workdir(cfg, video))
+    M.save(cfg, video, man)
 
     names = [n for n in STAGES if n != "s8_mux" or job.options.mux]
-    events.emit("job_start", job_id=job.job_id, langs=job.langs, stages=names,
-                segments=len(job.segments))
+    steps: list[tuple[str, Callable[[], None], str]] = []
     for name in names:
-        events.emit("stage_start", stage=name)
+        if where == "remote" and name in POD_STAGES:
+            if name == POD_STAGES[0]:
+                steps.append(("+".join(POD_STAGES),
+                              lambda: _remote_synthesis(cfg, job, video, overlays),
+                              "remote"))
+            continue
+        steps.append((name, (lambda n=name: STAGES[n](cfg, video, job.langs)), "local"))
+
+    events.emit("job_start", job_id=job.job_id, langs=job.langs, stages=names,
+                segments=len(job.segments), synthesis=where)
+    for name, step, at in steps:
+        events.emit("stage_start", stage=name, where=at)
         t0 = time.monotonic()
         try:
-            STAGES[name](cfg, video, job.langs)
+            step()
         except BaseException as e:
             events.emit("job_failed", stage=name, error=str(e) or type(e).__name__)
             raise
