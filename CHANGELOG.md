@@ -27,8 +27,24 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   `python -m dubadabidu` runs the CLI.
 - `docs/ARCHITECTURE.md`: the layers, where things live, and the checks that
   prove a refactor changes no output.
+- Four kill layers for `dubadabidu remote`, since Vast.ai has no server-side
+  self-destruct: the verified client-side destroy, a detached local reaper
+  (`infra/remote/reaper.py`), an on-instance watchdog that deletes the
+  instance with its own per-instance key, and `remote status` / `doctor`
+  failing on any instance the state file does not track.
+- `remote offers` (free: what a run would rent, with every cost line) and
+  `remote destroy <id>`. Ledger rows record disk $/h, bandwidth $/GB and an
+  estimated bandwidth bill.
 
 ### Changed
+- `dubadabidu remote` rents on **Vast.ai** instead of RunPod. The config
+  block is `remote:` (was `runpod:`), with the offer search under
+  `remote.vast:`; the key is `VAST_API_KEY` (was `RUNPOD_API_KEY`). Offers are
+  filtered to `dph_total` <= `remote.max_price_per_hr` (GPU + 80 GB disk,
+  capped at $0.70 by the schema), a CUDA 13.0 driver, 80 GB of free disk,
+  direct SSH and a bandwidth price cap, then ranked by effective $/h
+  including the expected bandwidth bill. The state file is
+  `work/.remote_active.json` and records the provider and the deadline.
 - torch 2.11.0 → 2.14.1 and torchaudio 2.11.0 → 2.11.1. torchaudio is no longer
   version-locked to torch, but its Linux wheel is a CUDA 13 build, so Linux
   torch now comes from the cu130 index and `runpod.min_cuda_version` rises from
@@ -72,6 +88,11 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   (incumbent, gate, row keys, grids), `scoring`, `tuning` (tune-lite),
   `scorecard` (results and reports) and `runner` (`run`). No behaviour change;
   `dubadabidu bakeoff` and its reports are unchanged.
+
+### Removed
+- The RunPod provider, `docker/Dockerfile` and the GHCR image workflow
+  (`.github/workflows/image.yml`), and the prebuilt-venv branch of the
+  bootstrap that only that image used.
 
 ### Fixed
 - `s5_fit` no longer reports qwen as "not installed" on a machine that has

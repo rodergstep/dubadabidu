@@ -127,7 +127,7 @@ So: check names against their definitions, not against intent.
                 isinstance(v, ast.Attribute) and v.attr.startswith("_synth_")
                 for v in n.values):
             dispatch |= {k.value for k in n.keys if isinstance(k, ast.Constant)}
-    setup = set((gpu.get("runpod") or {}).get("engine_setup", {}))
+    setup = set((gpu.get("remote") or {}).get("engine_setup", {}))
     need_install = dispatch - {"chatterbox", "edge"}
     missing = need_install - setup
     if missing:
@@ -147,7 +147,7 @@ So: check names against their definitions, not against intent.
         live = set(_re.findall(r"^\s{0,6}([a-z_][a-z0-9_]*):", text, _re.M))
         # "# key: value" — a commented-out setting is fine (it is a default),
         # but a comment REFERRING to tts.foo / bakeoff.bar must resolve
-        refs = set(_re.findall(r"#[^\n]*\b(?:tts|bakeoff|runpod|qc)\.([a-z_][a-z0-9_]*)",
+        refs = set(_re.findall(r"#[^\n]*\b(?:tts|bakeoff|remote|qc)\.([a-z_][a-z0-9_]*)",
                                text))
         ghosts = sorted(r for r in refs if r not in live and r not in code)
         if ghosts:

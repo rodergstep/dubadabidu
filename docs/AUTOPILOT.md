@@ -17,7 +17,7 @@ as the decision.
 The live spec is **`specs/batch.yaml`**; read it there (a copy here drifted
 once). Three blocks: `accept` (per video/lang thresholds on qc_score, flagged
 %, WER, overflow/overlap), `budget` (mechanical re-roll rounds; the pod's dollar
-cap is `runpod.budget_usd`), and `policy` (`never`: publish, delete work/, edit
+cap is `remote.budget_usd`), and `policy` (`never`: publish, delete work/, edit
 eval weights, edit the spec). The human improves the system by editing the
 spec, not the pipeline.
 
@@ -39,13 +39,13 @@ Perceive -> diagnose -> act -> re-evaluate, using only existing commands:
   always is.
 
 ### 3. Infra agent — `dubadabidu remote` (`src/dubadabidu/infra/remote/`)
-`RUNPOD_API_KEY` + `TRANSLATE_API_KEY` in `.env` (the human provides them once).
-RunPod REST v2, on-demand SECURE pods (spot is refuted, FINDINGS §3):
-provision -> rsync (never the source video) -> run -> sync back -> ALWAYS
-terminate. Guardrails: hard budget -> deadline cap, terminate retry + verify,
-an independent pod-side self-destruct watchdog, `remote kill` for orphans.
-The pod is cattle; all state returns to this repo. Vast.ai is the planned next
-provider (docs/MIGRATION_VAST.md).
+`VAST_API_KEY` + `TRANSLATE_API_KEY` in `.env` (the human provides them once).
+Vast.ai, on-demand verified offers at or below $0.70/h, cheapest effective
+price first (spot is refuted, FINDINGS §3): rent -> rsync (never the source
+video) -> run -> sync back -> ALWAYS destroy. Guardrails: hard budget ->
+deadline cap, destroy retry + verify, a detached local reaper, an on-instance
+self-destruct, and `remote status` failing on untracked instances. The
+instance is cattle; all state returns to this repo.
 
 ### The flywheel — human verdicts are training data
 Review pages carry accept/reject buttons per segment; `dubadabidu verdicts`
@@ -57,14 +57,15 @@ a permutation test, and beating the incumbent out of fold; it refuses below
 `qc.refit.min_rows`.
 
 ## Human touchpoints (all of them)
-1. Credentials in `.env` (once): translation provider, RunPod.
+1. Credentials in `.env` (once): translation provider, Vast.ai.
 2. Verdicts: ~15 min/video on worst-first review pages.
 3. Taste gates the spec cannot encode (a native listen per language) and the
    publish decision. The agent NEVER publishes.
 
 ## Milestones (all done; code comments cite them by number)
 - **M1** orchestrator loop against the spec, locally (edge engine).
-- **M2** RunPod lifecycle (`dubadabidu remote`), validated on a real lesson.
+- **M2** remote GPU lifecycle (`dubadabidu remote`), validated on a real lesson
+  on RunPod; moved to Vast.ai 2026-12-09 (validation ladder: MIGRATION_VAST.md §8).
 - **M3** review-page verdict capture -> manifest + `ledger/ratings_<lang>.json`.
 - **M4** weight re-fit (`dubadabidu refit`) + the FIXES.md playbook.
 

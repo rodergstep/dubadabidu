@@ -52,7 +52,7 @@ def require_gpu(engine: str, allow_cpu: bool = False) -> str:
            f"torch {ver} -> device={dev}. That is a CPU-only wheel in "
            f"the venv, and synthesis would run ~40x slower at full GPU "
            f"price. Reinstall with an explicit CUDA index-url (see "
-           f"runpod.engine_setup in config.gpu.yaml), or set "
+           f"remote.engine_setup in config.gpu.yaml), or set "
            f"tts.allow_cpu_fallback: true to proceed anyway.")
     if not allow_cpu:
         raise RuntimeError(msg)

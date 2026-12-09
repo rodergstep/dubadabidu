@@ -151,13 +151,19 @@ def main() -> None:
         for v in a.rest:
             bakeoff.run(cfg, v, langs)
         return
-    if a.cmd == "remote":    # M2: RunPod lifecycle. `remote <task> [video]`
+    if a.cmd == "remote":    # M2: remote GPU lifecycle. `remote <task> [video]`
         from dubadabidu.infra.remote import diagnostics, orchestrator, state
         task = a.rest[0] if a.rest else "status"
         if task == "status":
-            diagnostics.status(); return
+            sys.exit(diagnostics.status(cfg))
+        if task == "offers":
+            sys.exit(diagnostics.offers(cfg))
         if task == "kill":
-            state.sweep_orphans(); print("[remote] swept orphaned pods"); return
+            state.sweep_orphans(); print("[remote] swept the tracked instance"); return
+        if task == "destroy":
+            if len(a.rest) != 2:
+                ap.error("remote destroy needs an instance id")
+            sys.exit(0 if diagnostics.destroy(cfg, a.rest[1]) else 1)
         if task == "smoke":
             sys.exit(0 if diagnostics.smoke_test(cfg) else 1)
         if task in ("setup-check", "setup_check"):

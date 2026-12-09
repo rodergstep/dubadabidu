@@ -81,23 +81,27 @@ marking. Adding a language is one row, plus a glossary file if wanted.
 
 | Module | Holds |
 |---|---|
-| `provider.py` | the `Provider` protocol: create, get, destroy, list, status, ssh target, price, watchdog |
-| `runpod.py` | `RunPodProvider` and the RunPod REST v2 client; the only RunPod-specific module |
-| `orchestrator.py` | `provision` and `remote_run`: deadline, reuse, hotfix hold, ledger row, terminate |
-| `state.py` | the state file: what must be killed is what it records |
+| `provider.py` | the `Provider` protocol and its neutral vocabulary: `Created`, `Bill`, the states (STARTING/RUNNING/EXITED/FAILED/GONE), `Gone`, `NoDirectSsh`; `active(name)` |
+| `vast.py` | `VastProvider`: the Vast.ai REST client, offer search and cost ranking, create body, the on-instance self-destruct; the only Vast-specific module |
+| `orchestrator.py` | `provision` and `remote_run`: deadline, reuse, hotfix hold, ledger row, destroy |
+| `state.py` | the state file (provider, instance id, deadline): what must be killed is what it records; the retry-then-verify `terminate` |
+| `reaper.py` | the detached local process that destroys the tracked instance at its deadline |
 | `transport.py` | ssh and rsync |
-| `bootstrap.py` | what runs on the pod: setup script, apt step, task commands, engine installs |
-| `diagnostics.py` | `remote smoke`, `setup-check`, `status` |
+| `bootstrap.py` | what runs on the instance: setup script, apt step, task commands, engine installs |
+| `diagnostics.py` | `remote smoke`, `setup-check`, `status` (the leak check), `offers`, `destroy` |
 
-The provider-neutral modules reach RunPod only through `provider.active()`.
-A second provider (`docs/MIGRATION_VAST.md`) is one more class.
+The provider-neutral modules reach Vast only through `provider.active()`.
+Vast has no server-side self-destruct, so four kill layers stand in for it:
+the client-side destroy (L1), the local reaper (L2), the on-instance watchdog
+that deletes the instance with its own per-instance key (L3), and `remote
+status` / `doctor` failing on any instance the state file does not track (L4).
 
 ## What proves a change is neutral
 
 | Check | Pins |
 |---|---|
 | `tests/neutrality/` | the local pipeline end to end on a committed 6-second clip, with fakes at the third-party boundaries: manifest, audio and subtitle bytes, recorded LLM requests. The full mode, which runs when the ECAPA weights are in `work/.models/ecapa`, uses the real ECAPA and Distill-MOS models, so QC scores must match bit for bit. `scripts/neutrality_diff.py BASE [--full]` compares two revisions |
-| `tests/golden/` | every `synth_hash` cache key across the config matrix, rendered prompts, pod-side commands and payload, CLI parsing and `--help` |
+| `tests/golden/` | every `synth_hash` cache key across the config matrix, rendered prompts, instance-side commands, the create body and the offer search, CLI parsing and `--help` |
 | `tests/infra/test_remote_characterization.py` | eight `remote run` scenarios against fake REST, ssh and clock: every call, state-file version and ledger row |
 | `tests/config/` | config round trip, raw-read inventory, drift ledger |
 | `tests/test_comment_census.py` | load-bearing comments (dates, FINDINGS references, measurements) survive moves |

@@ -1,4 +1,4 @@
-# RunPod profile — GPU / TTS settings ONLY. Stack with a provider overlay:
+# GPU profile (Vast.ai instance) — GPU / TTS settings ONLY. Stack with a provider overlay:
 #   dubadabidu run video.mp4 --overlay config.gpu.yaml --overlay config.deepseek.yaml
 # Comments here say WHAT a value is; WHY lives in FINDINGS.md (§ given).
 
@@ -47,39 +47,36 @@ bakeoff:                       # `dubadabidu bakeoff <video> --langs en`
                       ref/sketch_ref_07.wav, ref/sketch_ref_08.wav]
       reference_max_s: [12, 18]
 
-runpod:                        # `dubadabidu remote <task> <video>` (REST v2)
-  cloud_type: SECURE           # COMMUNITY had no on-demand capacity (FINDINGS §3)
-  # Tried IN ORDER, cheapest-capable first; create_pod falls through on no
-  # capacity. Ids checked against GET /v2/catalog/gpus 2026-11-19. 4080/4090
-  # are last-resort capacity, not preferences (7% utilisation, FINDINGS §3).
-  gpu_type_ids: ["NVIDIA RTX A4000", "NVIDIA RTX 4000 Ada Generation",
-                 "NVIDIA RTX A4500", "NVIDIA L4",
-                 "NVIDIA RTX A5000", "NVIDIA GeForce RTX 3090",
-                 "NVIDIA GeForce RTX 3090 Ti",
-                 "NVIDIA GeForce RTX 4080", "NVIDIA GeForce RTX 4080 SUPER",
-                 "NVIDIA GeForce RTX 4090"]
-  # Base image. To use the prebuilt one (PLAN_v0.5 P3), after .github/workflows/
-  # image.yml has pushed it: ghcr.io/<owner>/dubadabidu-pod:lock-<sha12 of uv.lock>
-  # (+ registry_auth_id if the package is private). Never trust a tag's
-  # contents — run `remote setup-check` after any change (FINDINGS §4).
+remote:                        # `dubadabidu remote <task> <video>` (Vast.ai)
+  provider: vast
+  # Hard ceiling on dph_total (GPU + the disk below). The schema refuses
+  # anything above 0.70; offers are searched under it, cheapest first.
+  max_price_per_hr: 0.70
+  # Plain Docker Hub image (Ubuntu 24.04, cu129 base); the venv's torch is
+  # cu130. Never trust a tag's contents — run `remote setup-check` after any
+  # change (FINDINGS §4).
   image: runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404
-  # registry_auth_id: <RunPod container-registry credential id>
-  # Driver floor >= the cu-build of torch in uv.lock (cu130). 13.0, not 12.8:
-  # torchaudio 2.11.1 exists only as a CUDA 13 build on Linux (2026-11-25).
-  # A floor, not an exact list: on 2026-11-19 an exact 12.8 match had no
-  # capacity at all.
-  min_cuda_version: "13.0"
-  # ~26 GB measured peak, so 40 keeps ~14 GB headroom. Never ~30: a full disk
-  # kills the container and looks like a network fault (FINDINGS §4).
-  # ru (espeech) and uk (zonos3) add two engine environments + ~10 GB of
-  # ZONOS3 weights on top of qwen's ~26 GB peak: 80 keeps the same headroom.
-  container_disk_gb: 80
-  interruptible: false         # REST v2 has no spot pods at all (2026-11-19)
-  budget_usd: 10.0             # HARD cap -> auto-terminate; override with --budget
-  assumed_price_per_hr: 0.70   # worst case for the deadline; real price is logged
+  # ~26 GB measured qwen peak; ru (espeech) and uk (zonos3) add two engine
+  # environments + ~10 GB of ZONOS3 weights. 80 keeps ~14 GB headroom. Never
+  # ~30: a full disk kills the container and looks like a network fault
+  # (FINDINGS §4). Vast bills this disk until the instance is destroyed.
+  disk_gb: 80
+  budget_usd: 10.0             # HARD cap -> auto-destroy; override with --budget
   max_runtime_hours: 6.0       # absolute ceiling regardless of budget
-  ssh_key: ~/.ssh/id_ed25519_runpod   # its .pub is sent as PUBLIC_KEY
-  # Network volume: REJECTED — bills while idle and is region-locked (FINDINGS §3).
+  ssh_key: ~/.ssh/id_ed25519_runpod   # any key; its .pub is attached to each instance
+  # Persistent volume: none — disk bills while idle (FINDINGS §3); --reuse +
+  # --keep-alive avoid a repeat bootstrap download instead.
+  vast:
+    # Driver floor >= the cu-build of torch in uv.lock (cu130). 13.0, not
+    # 12.8: torchaudio 2.11.1 exists only as a CUDA 13 build on Linux
+    # (2026-11-25).
+    min_cuda: "13.0"
+    min_gpu_ram_gb: 16
+    min_reliability: 0.98
+    verified_only: true
+    min_inet_down_mbps: 500
+    max_inet_cost_per_gb: 0.02
+    est_download_gb: 20        # torch + qwen + espeech + zonos3 weights per fresh box
   engine_setup:
     # qwen pinned at 022e286 + faster-qwen3-tts 0.3.2 (docker/Dockerfile pins
     # the same; a test keeps them equal). qwen-tts declares no install_requires,
@@ -92,9 +89,10 @@ runpod:                        # `dubadabidu remote <task> <video>` (REST v2)
     # uk voice since 2026-12-09 (FINDINGS §2.1u). Its own uv-locked workspace
     # (SGLang runtime), pinned at 77a3baf; weights (~9 GB) load on first use.
     zonos3: "pip install -q uv && export CUDA_HOME=${CUDA_HOME:-/usr/local/cuda} && { [ -d /root/zonos3 ] || git clone -q --recurse-submodules https://github.com/Zyphra/ZONOS3-Mini.git /root/zonos3; } && git -C /root/zonos3 checkout -q 77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74 && git -C /root/zonos3 submodule update -q --init --recursive && (cd /root/zonos3 && env -u VIRTUAL_ENV uv sync --locked --all-packages -q) && /root/zonos3/.venv/bin/python -c 'import zonos3_sgl, torch; assert torch.cuda.is_available(); print(\"zonos3 ok, torch\", torch.__version__)'"
-  # SAFETY: pod id persisted to work/.runpod_active.json on create; terminate
-  # retries + verifies; a pod-side watchdog self-destructs at the deadline;
-  # `remote kill` sweeps orphans. The RunPod key never reaches the pod.
+  # SAFETY: instance id persisted to work/.remote_active.json on create;
+  # destroy retries + verifies; a detached local reaper and an on-box
+  # watchdog destroy it at the deadline; `remote status` fails on untracked
+  # instances. The Vast key never reaches the instance.
 
 qc:
   # ECAPA + Distill-MOS on CUDA: bit-comparable with cpu scores, 12x faster

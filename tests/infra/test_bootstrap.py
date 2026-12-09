@@ -36,7 +36,7 @@ def test_challengers_without_install_snippets_are_refused():
     import pytest
     from dubadabidu.infra.remote.diagnostics import _require_something_to_validate
     engines = ["chatterbox", "indextts", "qwen"]
-    with pytest.raises(SystemExit, match="no runpod.engine_setup snippet"):
+    with pytest.raises(SystemExit, match="no remote.engine_setup snippet"):
         _require_something_to_validate(engines, _probe(engines, {}))
 
 
@@ -49,7 +49,7 @@ def test_one_snippet_is_enough_to_proceed():
 
 def test_the_actual_missing_overlay_case_is_caught():
     """THE regression guard: `remote setup-check` with no --overlay. Both the
-    bakeoff and runpod sections live in config.gpu.yaml, so plain config.yaml
+    bakeoff and remote sections live in config.gpu.yaml, so plain config.yaml
     falls back to the schema defaults (engine_setup: {}) -> a paid pod that probes nothing
     and still returns True because the incumbent imports."""
     import pytest
@@ -57,9 +57,9 @@ def test_the_actual_missing_overlay_case_is_caught():
     from dubadabidu.infra.remote.bootstrap import ENGINE_MODULE
     from dubadabidu.infra.remote.diagnostics import _require_something_to_validate
     cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
-    rp = validate(cfg).runpod
+    rmt = validate(cfg).remote
     engines = list(dict.fromkeys(cfg.get("bakeoff", {}).get("engines", [])))
-    probe = [(e, ENGINE_MODULE[e], bool(rp.engine_setup.get(e)))
+    probe = [(e, ENGINE_MODULE[e], bool(rmt.engine_setup.get(e)))
              for e in engines if e != "chatterbox" and e in ENGINE_MODULE]
     with pytest.raises(SystemExit, match="config.gpu.yaml"):
         _require_something_to_validate(engines, probe)
@@ -73,9 +73,9 @@ def test_the_correct_invocation_passes():
     from dubadabidu.infra.remote.diagnostics import _require_something_to_validate
     cfg = deep_merge(yaml.safe_load(open("config.yaml", encoding="utf-8")),
                      yaml.safe_load(open(config("config.gpu.yaml"), encoding="utf-8")))
-    rp = validate(cfg).runpod
+    rmt = validate(cfg).remote
     engines = list(dict.fromkeys(cfg.get("bakeoff", {}).get("engines", [])))
-    probe = [(e, ENGINE_MODULE[e], bool(rp.engine_setup.get(e)))
+    probe = [(e, ENGINE_MODULE[e], bool(rmt.engine_setup.get(e)))
              for e in engines if e != "chatterbox" and e in ENGINE_MODULE]
     _require_something_to_validate(engines, probe)      # must not raise
 
@@ -215,40 +215,9 @@ def test_engine_list_handed_to_the_installer_is_engine_names():
                 f"_install_engines it silently installs nothing")
 
 
-def test_bootstrap_reuses_a_prebuilt_venv_only_when_the_lock_matches():
-    """P3: the image's venv is linked in ONLY when its uv.lock stamp equals the
-    project's. A mismatched image must fall through to a fresh build, never be
-    used — an old venv against a new lock is the silent-wrong-env failure."""
+def test_bootstrap_builds_from_the_lock_and_never_recreates_a_venv():
     from dubadabidu.infra.remote.bootstrap import REMOTE_SETUP
     setup = REMOTE_SETUP.format(dir="~/d")
-    assert "/opt/venv/.uv-lock-sha256" in setup
-    assert "sha256sum uv.lock" in setup
-    assert setup.index("ln -s /opt/venv .venv") < setup.index("python3 -m venv .venv")
     assert "[ -x .venv/bin/python ] ||" in setup, "venv must not be re-created"
-    assert "uv sync --frozen" in setup, "the lock still has the last word"
-
-
-def test_dockerfile_stamps_the_lock_and_pins_the_engine_like_engine_setup():
-    import re
-    import yaml
-    df = open("docker/Dockerfile", encoding="utf-8").read()
-    assert "/opt/venv/.uv-lock-sha256" in df
-    sha = re.search(r"ARG QWEN_SHA=([0-9a-f]{40})", df).group(1)
-    gpu = yaml.safe_load(open(config("config.gpu.yaml"), encoding="utf-8"))
-    snippet = gpu["runpod"]["engine_setup"]["qwen"]
-    assert sha in snippet, "image and engine_setup pin different qwen commits"
-    fq = re.search(r"ARG FASTER_QWEN=(\S+)", df).group(1)
-    assert f"faster-qwen3-tts=={fq}" in snippet
-
-
-def test_a_ghcr_image_in_config_is_tagged_with_the_current_lock():
-    """If runpod.image points at our GHCR image, its tag must be the current
-    lock's — otherwise every pod pays the full bootstrap (stamp mismatch)."""
-    import hashlib
-    import yaml
-    gpu = yaml.safe_load(open(config("config.gpu.yaml"), encoding="utf-8"))
-    image = gpu["runpod"]["image"]
-    if "dubadabidu-pod" not in image:
-        return
-    want = "lock-" + hashlib.sha256(open("uv.lock", "rb").read()).hexdigest()[:12]
-    assert image.endswith(":" + want), f"{image} is not built from this uv.lock ({want})"
+    assert "uv sync --frozen" in setup, "the lock has the last word"
+    assert "/opt/venv" not in setup, "no prebuilt image exists any more"

@@ -16,8 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          # Match the POD, not the Mac. The pod image moved to python3.12 on
-          # 2026-08-02 (runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404); CI on
+          # Match the GPU instance, not the Mac. Its image (remote.image in
+          # config.gpu.yaml) runs python3.12; CI on
           # 3.11 would stop testing the version production actually runs.
           # pyproject allows >=3.11,<3.13, so 3.12 is the top of the range.
           python-version: "3.12"
@@ -45,7 +45,7 @@ jobs:
       # uv.lock, which needs the uv binary (not the heavy env — nothing is synced).
       - uses: astral-sh/setup-uv@v6
         with:
-          version: "0.8.15"         # same as runpod_infra.UV_VERSION
+          version: "0.8.15"         # same as bootstrap.UV_VERSION
 
       - name: lint (ruff, correctness rules only — see pyproject [tool.ruff])
         run: uvx ruff@0.17.5 check .

@@ -39,19 +39,19 @@ def build_parser() -> argparse.ArgumentParser:
                          "— they're not in synth_hash, so the cache ignores them "
                          "otherwise. Keeps translations + human verdicts.")
     ap.add_argument("--keep-alive", dest="keep_alive", action="store_true",
-                    help="`remote`: do NOT terminate the pod when the task "
+                    help="`remote`: do NOT destroy the instance when the task "
                          "ends, so a failing engine install can be debugged "
                          "IN PLACE over SSH instead of paying a fresh ~4min "
                          "bootstrap per attempt. Prints the ssh command. The "
-                         "pod-side watchdog still self-destructs at the "
+                         "reaper and on-box watchdog still destroy it at the "
                          "deadline; `remote kill` ends it sooner.")
     ap.add_argument("--reuse", action="store_true",
-                    help="`remote`: attach to the pod a previous --keep-alive "
+                    help="`remote`: attach to the instance a previous --keep-alive "
                          "run left running instead of provisioning a new one. "
                          "Skips the bootstrap, whose torch download is 4-6 GB "
                          "and took anywhere from 4 to 60 min depending on the "
-                         "pod's route to PyPI. Falls back to provisioning if "
-                         "no live pod is tracked.")
+                         "host's route to PyPI. Provisions a new one if no live "
+                         "instance is tracked.")
     ap.add_argument("--keep-going", dest="keep_going", action="store_true",
                     help="`run` over several videos: log a failing video and "
                          "continue with the next instead of stopping")
@@ -59,8 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="`migrate`: write the changes (default: a dry run "
                          "that only lists them)")
     ap.add_argument("--budget", type=float, default=None,
-                    help="hard USD cap for `remote` (auto-terminates the pod); "
-                         "default runpod.budget_usd")
+                    help="hard USD cap for `remote` (auto-destroys the instance); "
+                         "default remote.budget_usd")
     ap.add_argument("--project", default=None,
                     help="project directory (config.yaml, glossary/, ref/, work/, "
                          ".env); default $DUBADABIDU_HOME, else the nearest "

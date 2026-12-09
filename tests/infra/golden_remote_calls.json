@@ -2,96 +2,169 @@
  "capacity_retry": {
   "ledger": [
    {
-    "bootstrap_s": 5.0,
+    "bandwidth_usd_est": 0.021,
+    "bootstrap_s": 16.0,
     "engines": [
      "qwen",
      "espeech"
     ],
+    "gpu": "RTX 4000Ada",
+    "inet_down_per_gb": 0.001,
+    "inet_up_per_gb": 0.001,
+    "instance_id": "7001",
     "langs": [
      "en",
      "ru"
     ],
     "ok": true,
-    "pod_id": "pod1",
-    "price_per_hr": 0.31,
-    "ram_gb": 31,
+    "price_per_hr": 0.25,
+    "provider": "vast",
+    "ram_gb": 32.0,
     "rc": 0,
     "reuse": false,
     "stages": "--from s4_synthesize --to s5_fit",
+    "storage_per_hr": 0.01096,
     "task": "run",
     "utterances": 2,
-    "vcpu": 8,
+    "vcpu": 8.0,
     "video": "lesson a,lesson_b",
     "video_minutes": 3.0,
-    "wall_s": 5.5
+    "wall_s": 16.5
    }
   ],
   "log": [
    [
     "rest",
     "POST",
-    "/pods",
+    "/v0/bundles/",
     {
-     "cloud": "SECURE",
-     "disk": 80,
-     "env": {
-      "TRANSLATE_API_KEY": "tk-test"
+     "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
      },
-     "gpu": {
-      "count": 1,
-      "id": "NVIDIA RTX A4000",
-      "minCudaVersion": "13.0"
+     "cuda_max_good": {
+      "gte": 13.0
      },
-     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
-     "name": "dubadabidu",
-     "ports": [
-      "22/tcp"
+     "direct_port_count": {
+      "gte": 1
+     },
+     "disk_space": {
+      "gte": 80
+     },
+     "dph_total": {
+      "lte": 0.7
+     },
+     "gpu_ram": {
+      "gte": 16000.0
+     },
+     "inet_down": {
+      "gte": 500
+     },
+     "inet_down_cost": {
+      "lte": 0.02
+     },
+     "inet_up_cost": {
+      "lte": 0.02
+     },
+     "limit": 20,
+     "num_gpus": {
+      "eq": 1
+     },
+     "order": [
+      [
+       "dph_total",
+       "asc"
+      ]
      ],
-     "startSsh": true
+     "reliability": {
+      "gte": 0.98
+     },
+     "rentable": {
+      "eq": true
+     },
+     "rented": {
+      "eq": false
+     },
+     "type": "ondemand",
+     "verified": {
+      "eq": true
+     }
+    }
+   ],
+   [
+    "rest",
+    "PUT",
+    "/v0/asks/1001/",
+    {
+     "cancel_unavail": true,
+     "disk": 80,
+     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
+     "label": "dubadabidu",
+     "onstart": "umask 077; printf 'export CONTAINER_API_KEY=%s CONTAINER_ID=%s\\n' \"$CONTAINER_API_KEY\" \"$CONTAINER_ID\" > /root/.dubadabidu_self; [ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10284; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid",
+     "runtype": "ssh_direct",
+     "target_state": "running"
+    }
+   ],
+   [
+    "rest",
+    "PUT",
+    "/v0/asks/1002/",
+    {
+     "cancel_unavail": true,
+     "disk": 80,
+     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
+     "label": "dubadabidu",
+     "onstart": "umask 077; printf 'export CONTAINER_API_KEY=%s CONTAINER_ID=%s\\n' \"$CONTAINER_API_KEY\" \"$CONTAINER_ID\" > /root/.dubadabidu_self; [ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10284; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid",
+     "runtype": "ssh_direct",
+     "target_state": "running"
+    }
+   ],
+   [
+    "state",
+    {
+     "created_at": 1800000003.0,
+     "deadline": 1800010286.2142856,
+     "instance_id": "7001",
+     "provider": "vast"
+    }
+   ],
+   [
+    "spawn",
+    [
+     "-m",
+     "dubadabidu.infra.remote.reaper",
+     "7001"
+    ],
+    {
+     "start_new_session": true
     }
    ],
    [
     "rest",
     "POST",
-    "/pods",
+    "/v0/instances/7001/ssh",
     {
-     "cloud": "SECURE",
-     "disk": 80,
-     "env": {
-      "TRANSLATE_API_KEY": "tk-test"
-     },
-     "gpu": {
-      "count": 1,
-      "id": "NVIDIA RTX 4000 Ada Generation",
-      "minCudaVersion": "13.0"
-     },
-     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
-     "name": "dubadabidu",
-     "ports": [
-      "22/tcp"
-     ],
-     "startSsh": true
+     "ssh_key": "ssh-ed25519 AAAAtest golden"
     }
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
-    "state",
-    {
-     "created_at": 1800000002.5,
-     "pod_id": "pod1"
-    }
+    "rest",
+    "GET",
+    "/v0/instances/7001",
+    null
    ],
    [
     "run",
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -107,7 +180,7 @@
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -115,7 +188,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -125,7 +198,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10280; runpodctl remove pod $RUNPOD_POD_ID || shutdown -h now || kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
+     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10269; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
     ]
    ],
    [
@@ -133,7 +206,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -172,7 +245,7 @@
      "--exclude",
      "work",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "./",
      "root@203.0.113.9:~/dubadabidu/"
     ]
@@ -183,7 +256,7 @@
      "rsync",
      "-azR",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "work/lesson a",
      "work/lesson_b",
      "root@203.0.113.9:~/dubadabidu/"
@@ -194,7 +267,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -204,7 +277,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; if [ ! -e .venv ] && [ -f /opt/venv/.uv-lock-sha256 ] && [ \"$(cat /opt/venv/.uv-lock-sha256)\" = \"$(sha256sum uv.lock | cut -c1-64)\" ]; then ln -s /opt/venv .venv; echo '[setup] prebuilt image venv matches uv.lock — linked'; fi; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
+     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
     ]
    ],
    [
@@ -212,7 +285,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -230,7 +303,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -248,7 +321,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -258,7 +331,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10280 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
+     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10269 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
     ]
    ],
    [
@@ -281,7 +354,7 @@
      "--exclude",
      ".models/audio-separator",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "root@203.0.113.9:~/dubadabidu/work/",
      "./work/"
     ]
@@ -289,13 +362,13 @@
    [
     "rest",
     "DELETE",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -308,73 +381,155 @@
  "fresh_ok": {
   "ledger": [
    {
-    "bootstrap_s": 5.0,
+    "bandwidth_usd_est": 0.0,
+    "bootstrap_s": 16.0,
     "engines": [
      "qwen",
      "espeech"
     ],
+    "gpu": "RTX A4000",
+    "inet_down_per_gb": 0.0,
+    "inet_up_per_gb": 0.0,
+    "instance_id": "7001",
     "langs": [
      "en",
      "ru"
     ],
     "ok": true,
-    "pod_id": "pod1",
-    "price_per_hr": 0.31,
-    "ram_gb": 31,
+    "price_per_hr": 0.21,
+    "provider": "vast",
+    "ram_gb": 32.0,
     "rc": 0,
     "reuse": false,
     "stages": "--from s4_synthesize --to s5_fit",
+    "storage_per_hr": 0.01096,
     "task": "run",
     "utterances": 2,
-    "vcpu": 8,
+    "vcpu": 8.0,
     "video": "lesson a,lesson_b",
     "video_minutes": 3.0,
-    "wall_s": 5.5
+    "wall_s": 16.5
    }
   ],
   "log": [
    [
     "rest",
     "POST",
-    "/pods",
+    "/v0/bundles/",
     {
-     "cloud": "SECURE",
-     "disk": 80,
-     "env": {
-      "TRANSLATE_API_KEY": "tk-test"
+     "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
      },
-     "gpu": {
-      "count": 1,
-      "id": "NVIDIA RTX A4000",
-      "minCudaVersion": "13.0"
+     "cuda_max_good": {
+      "gte": 13.0
      },
-     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
-     "name": "dubadabidu",
-     "ports": [
-      "22/tcp"
+     "direct_port_count": {
+      "gte": 1
+     },
+     "disk_space": {
+      "gte": 80
+     },
+     "dph_total": {
+      "lte": 0.7
+     },
+     "gpu_ram": {
+      "gte": 16000.0
+     },
+     "inet_down": {
+      "gte": 500
+     },
+     "inet_down_cost": {
+      "lte": 0.02
+     },
+     "inet_up_cost": {
+      "lte": 0.02
+     },
+     "limit": 20,
+     "num_gpus": {
+      "eq": 1
+     },
+     "order": [
+      [
+       "dph_total",
+       "asc"
+      ]
      ],
-     "startSsh": true
+     "reliability": {
+      "gte": 0.98
+     },
+     "rentable": {
+      "eq": true
+     },
+     "rented": {
+      "eq": false
+     },
+     "type": "ondemand",
+     "verified": {
+      "eq": true
+     }
+    }
+   ],
+   [
+    "rest",
+    "PUT",
+    "/v0/asks/1001/",
+    {
+     "cancel_unavail": true,
+     "disk": 80,
+     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
+     "label": "dubadabidu",
+     "onstart": "umask 077; printf 'export CONTAINER_API_KEY=%s CONTAINER_ID=%s\\n' \"$CONTAINER_API_KEY\" \"$CONTAINER_ID\" > /root/.dubadabidu_self; [ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10284; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid",
+     "runtype": "ssh_direct",
+     "target_state": "running"
+    }
+   ],
+   [
+    "state",
+    {
+     "created_at": 1800000003.0,
+     "deadline": 1800010286.2142856,
+     "instance_id": "7001",
+     "provider": "vast"
+    }
+   ],
+   [
+    "spawn",
+    [
+     "-m",
+     "dubadabidu.infra.remote.reaper",
+     "7001"
+    ],
+    {
+     "start_new_session": true
+    }
+   ],
+   [
+    "rest",
+    "POST",
+    "/v0/instances/7001/ssh",
+    {
+     "ssh_key": "ssh-ed25519 AAAAtest golden"
     }
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
-    "state",
-    {
-     "created_at": 1800000002.5,
-     "pod_id": "pod1"
-    }
+    "rest",
+    "GET",
+    "/v0/instances/7001",
+    null
    ],
    [
     "run",
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -390,7 +545,7 @@
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -398,7 +553,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -408,7 +563,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10280; runpodctl remove pod $RUNPOD_POD_ID || shutdown -h now || kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
+     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10269; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
     ]
    ],
    [
@@ -416,7 +571,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -455,7 +610,7 @@
      "--exclude",
      "work",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "./",
      "root@203.0.113.9:~/dubadabidu/"
     ]
@@ -466,7 +621,7 @@
      "rsync",
      "-azR",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "work/lesson a",
      "work/lesson_b",
      "root@203.0.113.9:~/dubadabidu/"
@@ -477,7 +632,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -487,7 +642,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; if [ ! -e .venv ] && [ -f /opt/venv/.uv-lock-sha256 ] && [ \"$(cat /opt/venv/.uv-lock-sha256)\" = \"$(sha256sum uv.lock | cut -c1-64)\" ]; then ln -s /opt/venv .venv; echo '[setup] prebuilt image venv matches uv.lock — linked'; fi; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
+     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
     ]
    ],
    [
@@ -495,7 +650,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -513,7 +668,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -531,7 +686,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -541,7 +696,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10280 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
+     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10269 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
     ]
    ],
    [
@@ -564,7 +719,7 @@
      "--exclude",
      ".models/audio-separator",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "root@203.0.113.9:~/dubadabidu/work/",
      "./work/"
     ]
@@ -572,13 +727,13 @@
    [
     "rest",
     "DELETE",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -591,72 +746,154 @@
  "keep_alive_bake": {
   "ledger": [
    {
-    "bootstrap_s": 5.0,
+    "bandwidth_usd_est": 0.0,
+    "bootstrap_s": 16.0,
     "engines": [
      "qwen"
     ],
+    "gpu": "RTX A4000",
+    "inet_down_per_gb": 0.0,
+    "inet_up_per_gb": 0.0,
+    "instance_id": "7001",
     "langs": [
      "en",
      "ru"
     ],
     "ok": true,
-    "pod_id": "pod1",
-    "price_per_hr": 0.31,
-    "ram_gb": 31,
+    "price_per_hr": 0.21,
+    "provider": "vast",
+    "ram_gb": 32.0,
     "rc": 0,
     "reuse": false,
     "stages": "--from s4_synthesize --to s5_fit",
+    "storage_per_hr": 0.01096,
     "task": "bakeoff",
     "utterances": 1,
-    "vcpu": 8,
+    "vcpu": 8.0,
     "video": "lesson a",
     "video_minutes": 1.5,
-    "wall_s": 5.5
+    "wall_s": 16.5
    }
   ],
   "log": [
    [
     "rest",
     "POST",
-    "/pods",
+    "/v0/bundles/",
     {
-     "cloud": "SECURE",
-     "disk": 80,
-     "env": {
-      "TRANSLATE_API_KEY": "tk-test"
+     "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
      },
-     "gpu": {
-      "count": 1,
-      "id": "NVIDIA RTX A4000",
-      "minCudaVersion": "13.0"
+     "cuda_max_good": {
+      "gte": 13.0
      },
-     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
-     "name": "dubadabidu",
-     "ports": [
-      "22/tcp"
+     "direct_port_count": {
+      "gte": 1
+     },
+     "disk_space": {
+      "gte": 80
+     },
+     "dph_total": {
+      "lte": 0.7
+     },
+     "gpu_ram": {
+      "gte": 16000.0
+     },
+     "inet_down": {
+      "gte": 500
+     },
+     "inet_down_cost": {
+      "lte": 0.02
+     },
+     "inet_up_cost": {
+      "lte": 0.02
+     },
+     "limit": 20,
+     "num_gpus": {
+      "eq": 1
+     },
+     "order": [
+      [
+       "dph_total",
+       "asc"
+      ]
      ],
-     "startSsh": true
+     "reliability": {
+      "gte": 0.98
+     },
+     "rentable": {
+      "eq": true
+     },
+     "rented": {
+      "eq": false
+     },
+     "type": "ondemand",
+     "verified": {
+      "eq": true
+     }
+    }
+   ],
+   [
+    "rest",
+    "PUT",
+    "/v0/asks/1001/",
+    {
+     "cancel_unavail": true,
+     "disk": 80,
+     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
+     "label": "dubadabidu",
+     "onstart": "umask 077; printf 'export CONTAINER_API_KEY=%s CONTAINER_ID=%s\\n' \"$CONTAINER_API_KEY\" \"$CONTAINER_ID\" > /root/.dubadabidu_self; [ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10284; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid",
+     "runtype": "ssh_direct",
+     "target_state": "running"
+    }
+   ],
+   [
+    "state",
+    {
+     "created_at": 1800000003.0,
+     "deadline": 1800010286.2142856,
+     "instance_id": "7001",
+     "provider": "vast"
+    }
+   ],
+   [
+    "spawn",
+    [
+     "-m",
+     "dubadabidu.infra.remote.reaper",
+     "7001"
+    ],
+    {
+     "start_new_session": true
+    }
+   ],
+   [
+    "rest",
+    "POST",
+    "/v0/instances/7001/ssh",
+    {
+     "ssh_key": "ssh-ed25519 AAAAtest golden"
     }
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
-    "state",
-    {
-     "created_at": 1800000002.5,
-     "pod_id": "pod1"
-    }
+    "rest",
+    "GET",
+    "/v0/instances/7001",
+    null
    ],
    [
     "run",
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -672,7 +909,7 @@
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -680,7 +917,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -690,7 +927,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10280; runpodctl remove pod $RUNPOD_POD_ID || shutdown -h now || kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
+     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10269; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
     ]
    ],
    [
@@ -698,7 +935,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -737,7 +974,7 @@
      "--exclude",
      "work",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "./",
      "root@203.0.113.9:~/dubadabidu/"
     ]
@@ -748,7 +985,7 @@
      "rsync",
      "-azR",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "work/lesson a/manifest.json",
      "work/lesson a/vocals.wav",
      "root@203.0.113.9:~/dubadabidu/"
@@ -759,7 +996,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -769,7 +1006,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; if [ ! -e .venv ] && [ -f /opt/venv/.uv-lock-sha256 ] && [ \"$(cat /opt/venv/.uv-lock-sha256)\" = \"$(sha256sum uv.lock | cut -c1-64)\" ]; then ln -s /opt/venv .venv; echo '[setup] prebuilt image venv matches uv.lock — linked'; fi; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
+     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
     ]
    ],
    [
@@ -777,7 +1014,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -795,7 +1032,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -805,7 +1042,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10280 dubadabidu bakeoff 'input/lesson a.mp4' --langs en,ru --overlay config.gpu.yaml --overlay config.exp.icl.yaml"
+     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10269 dubadabidu bakeoff 'input/lesson a.mp4' --langs en,ru --overlay config.gpu.yaml --overlay config.exp.icl.yaml"
     ]
    ],
    [
@@ -828,7 +1065,7 @@
      "--exclude",
      ".models/audio-separator",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "root@203.0.113.9:~/dubadabidu/work/",
      "./work/"
     ]
@@ -836,7 +1073,7 @@
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -844,7 +1081,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -862,7 +1099,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -881,214 +1118,372 @@
  "missing_snippet": {
   "ledger": [],
   "log": [],
-  "result": "SystemExit: runpod.engine_setup has no install command for ['qwen'] — the pod cannot install it, so this run would provision, bootst"
+  "result": "SystemExit: remote.engine_setup has no install command for ['qwen'] — the pod cannot install it, so this run would provision, bootst"
  },
  "no_direct_ssh": {
   "ledger": [
    {
-    "bootstrap_s": 162.5,
+    "bandwidth_usd_est": 0.021,
+    "bootstrap_s": 184.5,
     "engines": [
      "qwen",
      "espeech"
     ],
+    "gpu": "RTX 4000Ada",
+    "inet_down_per_gb": 0.001,
+    "inet_up_per_gb": 0.001,
+    "instance_id": "7002",
     "langs": [
      "en",
      "ru"
     ],
     "ok": true,
-    "pod_id": "pod2",
-    "price_per_hr": 0.31,
-    "ram_gb": 31,
+    "price_per_hr": 0.25,
+    "provider": "vast",
+    "ram_gb": 32.0,
     "rc": 0,
     "reuse": false,
     "stages": "--from s4_synthesize --to s5_fit",
+    "storage_per_hr": 0.01096,
     "task": "run",
     "utterances": 2,
-    "vcpu": 8,
+    "vcpu": 8.0,
     "video": "lesson a,lesson_b",
     "video_minutes": 3.0,
-    "wall_s": 163.0
+    "wall_s": 185.0
    }
   ],
   "log": [
    [
     "rest",
     "POST",
-    "/pods",
+    "/v0/bundles/",
     {
-     "cloud": "SECURE",
-     "disk": 80,
-     "env": {
-      "TRANSLATE_API_KEY": "tk-test"
+     "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
      },
-     "gpu": {
-      "count": 1,
-      "id": "NVIDIA RTX A4000",
-      "minCudaVersion": "13.0"
+     "cuda_max_good": {
+      "gte": 13.0
      },
-     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
-     "name": "dubadabidu",
-     "ports": [
-      "22/tcp"
+     "direct_port_count": {
+      "gte": 1
+     },
+     "disk_space": {
+      "gte": 80
+     },
+     "dph_total": {
+      "lte": 0.7
+     },
+     "gpu_ram": {
+      "gte": 16000.0
+     },
+     "inet_down": {
+      "gte": 500
+     },
+     "inet_down_cost": {
+      "lte": 0.02
+     },
+     "inet_up_cost": {
+      "lte": 0.02
+     },
+     "limit": 20,
+     "num_gpus": {
+      "eq": 1
+     },
+     "order": [
+      [
+       "dph_total",
+       "asc"
+      ]
      ],
-     "startSsh": true
+     "reliability": {
+      "gte": 0.98
+     },
+     "rentable": {
+      "eq": true
+     },
+     "rented": {
+      "eq": false
+     },
+     "type": "ondemand",
+     "verified": {
+      "eq": true
+     }
     }
    ],
    [
     "rest",
-    "GET",
-    "/pods/pod1",
-    null
+    "PUT",
+    "/v0/asks/1001/",
+    {
+     "cancel_unavail": true,
+     "disk": 80,
+     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
+     "label": "dubadabidu",
+     "onstart": "umask 077; printf 'export CONTAINER_API_KEY=%s CONTAINER_ID=%s\\n' \"$CONTAINER_API_KEY\" \"$CONTAINER_ID\" > /root/.dubadabidu_self; [ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10284; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid",
+     "runtype": "ssh_direct",
+     "target_state": "running"
+    }
    ],
    [
     "state",
     {
-     "created_at": 1800000002.5,
-     "pod_id": "pod1"
+     "created_at": 1800000003.0,
+     "deadline": 1800010286.2142856,
+     "instance_id": "7001",
+     "provider": "vast"
+    }
+   ],
+   [
+    "spawn",
+    [
+     "-m",
+     "dubadabidu.infra.remote.reaper",
+     "7001"
+    ],
+    {
+     "start_new_session": true
+    }
+   ],
+   [
+    "rest",
+    "POST",
+    "/v0/instances/7001/ssh",
+    {
+     "ssh_key": "ssh-ed25519 AAAAtest golden"
     }
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
+    null
+   ],
+   [
+    "rest",
+    "GET",
+    "/v0/instances/7001",
+    null
+   ],
+   [
+    "rest",
+    "GET",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "DELETE",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
+    null
+   ],
+   [
+    "state",
     null
    ],
    [
     "rest",
     "POST",
-    "/pods",
+    "/v0/bundles/",
     {
-     "cloud": "SECURE",
-     "disk": 80,
-     "env": {
-      "TRANSLATE_API_KEY": "tk-test"
+     "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
      },
-     "gpu": {
-      "count": 1,
-      "id": "NVIDIA RTX 4000 Ada Generation",
-      "minCudaVersion": "13.0"
+     "cuda_max_good": {
+      "gte": 13.0
      },
-     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
-     "name": "dubadabidu",
-     "ports": [
-      "22/tcp"
+     "direct_port_count": {
+      "gte": 1
+     },
+     "disk_space": {
+      "gte": 80
+     },
+     "dph_total": {
+      "lte": 0.7
+     },
+     "gpu_ram": {
+      "gte": 16000.0
+     },
+     "inet_down": {
+      "gte": 500
+     },
+     "inet_down_cost": {
+      "lte": 0.02
+     },
+     "inet_up_cost": {
+      "lte": 0.02
+     },
+     "limit": 20,
+     "num_gpus": {
+      "eq": 1
+     },
+     "order": [
+      [
+       "dph_total",
+       "asc"
+      ]
      ],
-     "startSsh": true
+     "reliability": {
+      "gte": 0.98
+     },
+     "rentable": {
+      "eq": true
+     },
+     "rented": {
+      "eq": false
+     },
+     "type": "ondemand",
+     "verified": {
+      "eq": true
+     }
+    }
+   ],
+   [
+    "rest",
+    "PUT",
+    "/v0/asks/1002/",
+    {
+     "cancel_unavail": true,
+     "disk": 80,
+     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
+     "label": "dubadabidu",
+     "onstart": "umask 077; printf 'export CONTAINER_API_KEY=%s CONTAINER_ID=%s\\n' \"$CONTAINER_API_KEY\" \"$CONTAINER_ID\" > /root/.dubadabidu_self; [ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10115; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid",
+     "runtype": "ssh_direct",
+     "target_state": "running"
     }
    ],
    [
     "state",
+    {
+     "created_at": 1800000171.5,
+     "deadline": 1800010286.2142856,
+     "instance_id": "7002",
+     "provider": "vast"
+    }
+   ],
+   [
+    "spawn",
+    [
+     "-m",
+     "dubadabidu.infra.remote.reaper",
+     "7002"
+    ],
+    {
+     "start_new_session": true
+    }
+   ],
+   [
+    "rest",
+    "POST",
+    "/v0/instances/7002/ssh",
+    {
+     "ssh_key": "ssh-ed25519 AAAAtest golden"
+    }
+   ],
+   [
+    "rest",
+    "GET",
+    "/v0/instances/7002",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod2",
+    "/v0/instances/7002",
     null
-   ],
-   [
-    "state",
-    {
-     "created_at": 1800000160.0,
-     "pod_id": "pod2"
-    }
    ],
    [
     "run",
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1104,7 +1499,7 @@
    [
     "rest",
     "GET",
-    "/pods/pod2",
+    "/v0/instances/7002",
     null
    ],
    [
@@ -1112,7 +1507,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1122,7 +1517,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10123; runpodctl remove pod $RUNPOD_POD_ID || shutdown -h now || kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
+     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10101; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
     ]
    ],
    [
@@ -1130,7 +1525,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1169,7 +1564,7 @@
      "--exclude",
      "work",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "./",
      "root@203.0.113.9:~/dubadabidu/"
     ]
@@ -1180,7 +1575,7 @@
      "rsync",
      "-azR",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "work/lesson a",
      "work/lesson_b",
      "root@203.0.113.9:~/dubadabidu/"
@@ -1191,7 +1586,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1201,7 +1596,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; if [ ! -e .venv ] && [ -f /opt/venv/.uv-lock-sha256 ] && [ \"$(cat /opt/venv/.uv-lock-sha256)\" = \"$(sha256sum uv.lock | cut -c1-64)\" ]; then ln -s /opt/venv .venv; echo '[setup] prebuilt image venv matches uv.lock — linked'; fi; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
+     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
     ]
    ],
    [
@@ -1209,7 +1604,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1227,7 +1622,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1245,7 +1640,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1255,7 +1650,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10122 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
+     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10100 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
     ]
    ],
    [
@@ -1278,7 +1673,7 @@
      "--exclude",
      ".models/audio-separator",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "root@203.0.113.9:~/dubadabidu/work/",
      "./work/"
     ]
@@ -1286,13 +1681,13 @@
    [
     "rest",
     "DELETE",
-    "/pods/pod2",
+    "/v0/instances/7002",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod2",
+    "/v0/instances/7002",
     null
    ],
    [
@@ -1305,26 +1700,28 @@
  "reuse_live": {
   "ledger": [
    {
+    "bandwidth_usd_est": 0.0,
     "bootstrap_s": 1.5,
     "engines": [
      "qwen",
      "espeech"
     ],
+    "instance_id": "6999",
     "langs": [
      "en",
      "ru"
     ],
     "ok": true,
-    "pod_id": "pod7",
-    "price_per_hr": 0.31,
-    "ram_gb": 31,
+    "price_per_hr": 0.21,
+    "provider": "vast",
+    "ram_gb": 32.0,
     "rc": 0,
     "reuse": true,
     "reused": true,
     "stages": "--from s4_synthesize --to s5_fit",
     "task": "run",
     "utterances": 2,
-    "vcpu": 8,
+    "vcpu": 8.0,
     "video": "lesson a,lesson_b",
     "video_minutes": 3.0,
     "wall_s": 2.0
@@ -1335,27 +1732,49 @@
     "state",
     {
      "created_at": 1.0,
-     "pod_id": "pod7"
+     "deadline": 2000000000.0,
+     "instance_id": "6999",
+     "provider": "vast"
     }
    ],
    [
     "rest",
     "GET",
-    "/pods/pod7",
+    "/v0/instances/6999",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod7",
+    "/v0/instances/6999",
     null
+   ],
+   [
+    "state",
+    {
+     "created_at": 1.0,
+     "deadline": 1800010286.2142856,
+     "instance_id": "6999",
+     "provider": "vast"
+    }
+   ],
+   [
+    "spawn",
+    [
+     "-m",
+     "dubadabidu.infra.remote.reaper",
+     "6999"
+    ],
+    {
+     "start_new_session": true
+    }
    ],
    [
     "run",
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1365,7 +1784,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10284; runpodctl remove pod $RUNPOD_POD_ID || shutdown -h now || kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
+     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10284; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
     ]
    ],
    [
@@ -1394,7 +1813,7 @@
      "--exclude",
      "work",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "./",
      "root@203.0.113.9:~/dubadabidu/"
     ]
@@ -1405,7 +1824,7 @@
      "rsync",
      "-azR",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "work/lesson a",
      "work/lesson_b",
      "root@203.0.113.9:~/dubadabidu/"
@@ -1416,7 +1835,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1434,7 +1853,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1467,7 +1886,7 @@
      "--exclude",
      ".models/audio-separator",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "root@203.0.113.9:~/dubadabidu/work/",
      "./work/"
     ]
@@ -1475,13 +1894,13 @@
    [
     "rest",
     "DELETE",
-    "/pods/pod7",
+    "/v0/instances/6999",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod7",
+    "/v0/instances/6999",
     null
    ],
    [
@@ -1494,73 +1913,155 @@
  "reuse_none": {
   "ledger": [
    {
-    "bootstrap_s": 5.0,
+    "bandwidth_usd_est": 0.0,
+    "bootstrap_s": 16.0,
     "engines": [
      "qwen",
      "espeech"
     ],
+    "gpu": "RTX A4000",
+    "inet_down_per_gb": 0.0,
+    "inet_up_per_gb": 0.0,
+    "instance_id": "7001",
     "langs": [
      "en",
      "ru"
     ],
     "ok": true,
-    "pod_id": "pod1",
-    "price_per_hr": 0.31,
-    "ram_gb": 31,
+    "price_per_hr": 0.21,
+    "provider": "vast",
+    "ram_gb": 32.0,
     "rc": 0,
     "reuse": true,
     "stages": "--from s4_synthesize --to s5_fit",
+    "storage_per_hr": 0.01096,
     "task": "run",
     "utterances": 2,
-    "vcpu": 8,
+    "vcpu": 8.0,
     "video": "lesson a,lesson_b",
     "video_minutes": 3.0,
-    "wall_s": 5.5
+    "wall_s": 16.5
    }
   ],
   "log": [
    [
     "rest",
     "POST",
-    "/pods",
+    "/v0/bundles/",
     {
-     "cloud": "SECURE",
-     "disk": 80,
-     "env": {
-      "TRANSLATE_API_KEY": "tk-test"
+     "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
      },
-     "gpu": {
-      "count": 1,
-      "id": "NVIDIA RTX A4000",
-      "minCudaVersion": "13.0"
+     "cuda_max_good": {
+      "gte": 13.0
      },
-     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
-     "name": "dubadabidu",
-     "ports": [
-      "22/tcp"
+     "direct_port_count": {
+      "gte": 1
+     },
+     "disk_space": {
+      "gte": 80
+     },
+     "dph_total": {
+      "lte": 0.7
+     },
+     "gpu_ram": {
+      "gte": 16000.0
+     },
+     "inet_down": {
+      "gte": 500
+     },
+     "inet_down_cost": {
+      "lte": 0.02
+     },
+     "inet_up_cost": {
+      "lte": 0.02
+     },
+     "limit": 20,
+     "num_gpus": {
+      "eq": 1
+     },
+     "order": [
+      [
+       "dph_total",
+       "asc"
+      ]
      ],
-     "startSsh": true
+     "reliability": {
+      "gte": 0.98
+     },
+     "rentable": {
+      "eq": true
+     },
+     "rented": {
+      "eq": false
+     },
+     "type": "ondemand",
+     "verified": {
+      "eq": true
+     }
+    }
+   ],
+   [
+    "rest",
+    "PUT",
+    "/v0/asks/1001/",
+    {
+     "cancel_unavail": true,
+     "disk": 80,
+     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
+     "label": "dubadabidu",
+     "onstart": "umask 077; printf 'export CONTAINER_API_KEY=%s CONTAINER_ID=%s\\n' \"$CONTAINER_API_KEY\" \"$CONTAINER_ID\" > /root/.dubadabidu_self; [ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10284; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid",
+     "runtype": "ssh_direct",
+     "target_state": "running"
+    }
+   ],
+   [
+    "state",
+    {
+     "created_at": 1800000003.0,
+     "deadline": 1800010286.2142856,
+     "instance_id": "7001",
+     "provider": "vast"
+    }
+   ],
+   [
+    "spawn",
+    [
+     "-m",
+     "dubadabidu.infra.remote.reaper",
+     "7001"
+    ],
+    {
+     "start_new_session": true
+    }
+   ],
+   [
+    "rest",
+    "POST",
+    "/v0/instances/7001/ssh",
+    {
+     "ssh_key": "ssh-ed25519 AAAAtest golden"
     }
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
-    "state",
-    {
-     "created_at": 1800000002.5,
-     "pod_id": "pod1"
-    }
+    "rest",
+    "GET",
+    "/v0/instances/7001",
+    null
    ],
    [
     "run",
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1576,7 +2077,7 @@
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -1584,7 +2085,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1594,7 +2095,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10280; runpodctl remove pod $RUNPOD_POD_ID || shutdown -h now || kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
+     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10269; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
     ]
    ],
    [
@@ -1602,7 +2103,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1641,7 +2142,7 @@
      "--exclude",
      "work",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "./",
      "root@203.0.113.9:~/dubadabidu/"
     ]
@@ -1652,7 +2153,7 @@
      "rsync",
      "-azR",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "work/lesson a",
      "work/lesson_b",
      "root@203.0.113.9:~/dubadabidu/"
@@ -1663,7 +2164,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1673,7 +2174,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; if [ ! -e .venv ] && [ -f /opt/venv/.uv-lock-sha256 ] && [ \"$(cat /opt/venv/.uv-lock-sha256)\" = \"$(sha256sum uv.lock | cut -c1-64)\" ]; then ln -s /opt/venv .venv; echo '[setup] prebuilt image venv matches uv.lock — linked'; fi; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
+     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
     ]
    ],
    [
@@ -1681,7 +2182,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1699,7 +2200,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1717,7 +2218,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1727,7 +2228,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10280 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
+     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10269 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
     ]
    ],
    [
@@ -1750,7 +2251,7 @@
      "--exclude",
      ".models/audio-separator",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "root@203.0.113.9:~/dubadabidu/work/",
      "./work/"
     ]
@@ -1758,13 +2259,13 @@
    [
     "rest",
     "DELETE",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -1777,73 +2278,155 @@
  "task_fail_hold": {
   "ledger": [
    {
-    "bootstrap_s": 5.0,
+    "bandwidth_usd_est": 0.0,
+    "bootstrap_s": 16.0,
     "engines": [
      "qwen",
      "espeech"
     ],
+    "gpu": "RTX A4000",
+    "inet_down_per_gb": 0.0,
+    "inet_up_per_gb": 0.0,
+    "instance_id": "7001",
     "langs": [
      "en",
      "ru"
     ],
     "ok": false,
-    "pod_id": "pod1",
-    "price_per_hr": 0.31,
-    "ram_gb": 31,
+    "price_per_hr": 0.21,
+    "provider": "vast",
+    "ram_gb": 32.0,
     "rc": 1,
     "reuse": false,
     "stages": "--from s4_synthesize --to s5_fit",
+    "storage_per_hr": 0.01096,
     "task": "run",
     "utterances": 2,
-    "vcpu": 8,
+    "vcpu": 8.0,
     "video": "lesson a,lesson_b",
     "video_minutes": 3.0,
-    "wall_s": 5.5
+    "wall_s": 16.5
    }
   ],
   "log": [
    [
     "rest",
     "POST",
-    "/pods",
+    "/v0/bundles/",
     {
-     "cloud": "SECURE",
-     "disk": 80,
-     "env": {
-      "TRANSLATE_API_KEY": "tk-test"
+     "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
      },
-     "gpu": {
-      "count": 1,
-      "id": "NVIDIA RTX A4000",
-      "minCudaVersion": "13.0"
+     "cuda_max_good": {
+      "gte": 13.0
      },
-     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
-     "name": "dubadabidu",
-     "ports": [
-      "22/tcp"
+     "direct_port_count": {
+      "gte": 1
+     },
+     "disk_space": {
+      "gte": 80
+     },
+     "dph_total": {
+      "lte": 0.7
+     },
+     "gpu_ram": {
+      "gte": 16000.0
+     },
+     "inet_down": {
+      "gte": 500
+     },
+     "inet_down_cost": {
+      "lte": 0.02
+     },
+     "inet_up_cost": {
+      "lte": 0.02
+     },
+     "limit": 20,
+     "num_gpus": {
+      "eq": 1
+     },
+     "order": [
+      [
+       "dph_total",
+       "asc"
+      ]
      ],
-     "startSsh": true
+     "reliability": {
+      "gte": 0.98
+     },
+     "rentable": {
+      "eq": true
+     },
+     "rented": {
+      "eq": false
+     },
+     "type": "ondemand",
+     "verified": {
+      "eq": true
+     }
+    }
+   ],
+   [
+    "rest",
+    "PUT",
+    "/v0/asks/1001/",
+    {
+     "cancel_unavail": true,
+     "disk": 80,
+     "image": "runpod/pytorch:1.1.0-cu1290-torch291-ubuntu2404",
+     "label": "dubadabidu",
+     "onstart": "umask 077; printf 'export CONTAINER_API_KEY=%s CONTAINER_ID=%s\\n' \"$CONTAINER_API_KEY\" \"$CONTAINER_ID\" > /root/.dubadabidu_self; [ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10284; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid",
+     "runtype": "ssh_direct",
+     "target_state": "running"
+    }
+   ],
+   [
+    "state",
+    {
+     "created_at": 1800000003.0,
+     "deadline": 1800010286.2142856,
+     "instance_id": "7001",
+     "provider": "vast"
+    }
+   ],
+   [
+    "spawn",
+    [
+     "-m",
+     "dubadabidu.infra.remote.reaper",
+     "7001"
+    ],
+    {
+     "start_new_session": true
+    }
+   ],
+   [
+    "rest",
+    "POST",
+    "/v0/instances/7001/ssh",
+    {
+     "ssh_key": "ssh-ed25519 AAAAtest golden"
     }
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
-    "state",
-    {
-     "created_at": 1800000002.5,
-     "pod_id": "pod1"
-    }
+    "rest",
+    "GET",
+    "/v0/instances/7001",
+    null
    ],
    [
     "run",
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1859,7 +2442,7 @@
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -1867,7 +2450,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1877,7 +2460,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10280; runpodctl remove pod $RUNPOD_POD_ID || shutdown -h now || kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
+     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 10269; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
     ]
    ],
    [
@@ -1885,7 +2468,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1924,7 +2507,7 @@
      "--exclude",
      "work",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "./",
      "root@203.0.113.9:~/dubadabidu/"
     ]
@@ -1935,7 +2518,7 @@
      "rsync",
      "-azR",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "work/lesson a",
      "work/lesson_b",
      "root@203.0.113.9:~/dubadabidu/"
@@ -1946,7 +2529,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1956,7 +2539,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; if [ ! -e .venv ] && [ -f /opt/venv/.uv-lock-sha256 ] && [ \"$(cat /opt/venv/.uv-lock-sha256)\" = \"$(sha256sum uv.lock | cut -c1-64)\" ]; then ln -s /opt/venv .venv; echo '[setup] prebuilt image venv matches uv.lock — linked'; fi; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
+     "set -e; cd ~/dubadabidu; export PIP_RETRIES=10 PIP_TIMEOUT=60; [ -x .venv/bin/python ] || python3 -m venv .venv || { echo '[setup] no venv module — installing'; apt-get install -y -q python3-venv && python3 -m venv .venv; }; . .venv/bin/activate; pip install -q --upgrade pip; pip install -q 'uv==0.8.15'; UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_HTTP_TIMEOUT=120 uv sync --frozen --inexact --extra dev --python .venv/bin/python; python -c 'import torch,sys; ok=torch.cuda.is_available(); print(\"CUDA:\",ok); sys.exit(0 if ok else 1)'"
     ]
    ],
    [
@@ -1964,7 +2547,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -1982,7 +2565,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -2000,7 +2583,7 @@
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -2010,13 +2593,13 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10280 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
+     "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10269 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
     ]
    ],
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
    ],
    [
@@ -2039,7 +2622,7 @@
      "--exclude",
      ".models/audio-separator",
      "-e",
-     "ssh -i ~/.ssh/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+     "ssh -i <TMP>/k -p 22122 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
      "root@203.0.113.9:~/dubadabidu/work/",
      "./work/"
     ]
@@ -2047,15 +2630,25 @@
    [
     "rest",
     "GET",
-    "/pods/pod1",
+    "/v0/instances/7001",
     null
+   ],
+   [
+    "state",
+    {
+     "created_at": 1800000003.0,
+     "deadline": 1800001819.0,
+     "held_for_hotfix": true,
+     "instance_id": "7001",
+     "provider": "vast"
+    }
    ],
    [
     "run",
     [
      "ssh",
      "-i",
-     "~/.ssh/k",
+     "<TMP>/k",
      "-p",
      "22122",
      "-o",
@@ -2065,16 +2658,8 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 1800; runpodctl remove pod $RUNPOD_POD_ID || shutdown -h now || kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
+     "[ -f /tmp/dubadabidu_watchdog.pid ] && kill \"$(cat /tmp/dubadabidu_watchdog.pid)\" 2>/dev/null; nohup sh -c 'sleep 1799; . /root/.dubadabidu_self; for i in 1 2 3 4 5; do curl -fsS -m 30 -X DELETE -H \"Authorization: Bearer $CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/$CONTAINER_ID && exit 0; sleep 20; done; kill -9 -1' </dev/null >/tmp/watchdog.log 2>&1 & echo $! > /tmp/dubadabidu_watchdog.pid"
     ]
-   ],
-   [
-    "state",
-    {
-     "created_at": 1800000008.0,
-     "held_for_hotfix": true,
-     "pod_id": "pod1"
-    }
    ]
   ],
   "result": false

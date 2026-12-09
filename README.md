@@ -18,7 +18,7 @@ against it is recorded in `ledger/FINDINGS.md` (CLOSED table).
 ## How it runs
 
 The Mac drives everything. Only synthesis needs an NVIDIA GPU, so that part
-runs on a rented RunPod pod that is created, used and **always terminated** by
+runs on a rented Vast.ai GPU instance that is created, used and **always destroyed** by
 `dubadabidu remote run`. The source video never leaves your machine.
 
 ```
@@ -52,9 +52,10 @@ changed segments are re-synthesized (content-hash cache).
   (`doctor` tells you which).
 - A translation API key (DeepSeek by default; any OpenAI-compatible endpoint,
   including a local LM Studio or Ollama, works).
-- For cloned voices: a RunPod account and API key, plus an SSH key pair. A
-  pod needs an NVIDIA GPU with ≥ 16 GB VRAM (measured peak ~12 GB) and a
-  CUDA ≥ 13.0 driver; `config.gpu.yaml` picks the cards.
+- For cloned voices: a Vast.ai account with credit and an API key, plus an SSH
+  key pair. An instance needs an NVIDIA GPU with ≥ 16 GB VRAM (measured peak
+  ~12 GB), a CUDA ≥ 13.0 driver and 80 GB of disk; `config.gpu.yaml` searches
+  offers at or below $0.70/h, cheapest first.
 - 2–4 clean 15–20 s WAV clips of your voice (see "Reference voice").
 
 dubadabidu runs **from a clone of this repository**. Config, prompts, glossary,
@@ -81,7 +82,7 @@ brew install ffmpeg
 cp .env.example .env
 ```
 
-Fill in `TRANSLATE_API_KEY` (and `RUNPOD_API_KEY` for remote runs) in `.env`.
+Fill in `TRANSLATE_API_KEY` (and `VAST_API_KEY` for remote runs) in `.env`.
 The extras: `sep` = RoFormer/demucs separation, `mac` = mlx-whisper,
 `master` = the s6 mastering chain (pedalboard, GPLv3, on by default in
 `config.yaml`; without it set `mix.master.enabled: false`). On Linux drop
@@ -92,7 +93,8 @@ uv run dubadabidu doctor
 ```
 
 `doctor` checks ffmpeg, devices, imports, the reference clip, the translation
-key and the models the endpoint serves, and (with `RUNPOD_API_KEY`) the SSH key.
+key and the models the endpoint serves, and (with `VAST_API_KEY`) the SSH key
+and any GPU instance the state file does not track.
 
 ### 2. Local run — plumbing check, no GPU, no cloning
 
@@ -106,12 +108,13 @@ This runs every stage with free Microsoft Edge voices. The output is named
 `output/lesson01_multi_EDGE-PLUMBING-ONLY.mp4` on purpose: it validates the
 chain (separation, transcription, translation, fit, mix, mux), not the voice.
 
-### 3. Remote run — your cloned voice on a RunPod GPU
+### 3. Remote run — your cloned voice on a Vast.ai GPU
 
-Create the SSH key the pod is reached with (its `.pub` is sent to the pod):
+Create the SSH key the instance is reached with (its `.pub` is attached to
+each instance; any key works, `remote.ssh_key` names it):
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_runpod
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_runpod   # or any key; set remote.ssh_key
 ```
 
 Transcribe locally, then **hand-review the source text** (`text_src`) in
@@ -121,15 +124,26 @@ Transcribe locally, then **hand-review the source text** (`text_src`) in
 uv run dubadabidu run input/lesson01.mp4 --to s2_transcribe
 ```
 
-Translate locally, synthesize on a pod, then mix and mux locally:
+See what a run would rent, for free (cheapest effective price first; nothing
+is rented):
+
+```bash
+uv run dubadabidu remote offers --overlay config.gpu.yaml
+```
+
+Translate locally, synthesize on a GPU instance, then mix and mux locally:
 
 ```bash
 uv run dubadabidu remote run input/lesson01.mp4 --overlay config.gpu.yaml --budget 5
 ```
 
-`--budget` is a hard dollar cap: the pod is terminated when it is reached, and a
-pod-side watchdog self-destructs independently. Several videos in one command
-share one pod. Check that nothing is left running:
+`--budget` is a hard dollar cap: the instance is destroyed when it is reached.
+Vast has no server-side self-destruct, so three more layers back that up: a
+detached local reaper process, an on-instance watchdog that deletes the
+instance with its own per-instance key, and `remote status`, which exits
+non-zero (and prints the destroy command) for any instance the state file does
+not track. Several videos in one command share one instance. Check that
+nothing is left running:
 
 ```bash
 uv run dubadabidu remote status
@@ -160,10 +174,10 @@ dubadabidu autopilot <video...>            spec-driven accept/fix loop (docs/AUT
 dubadabidu refit                           propose qc weights from your ratings (never applies)
 dubadabidu migrate [video...] [--apply]    rewrite pre-text_src work files (dry run by default)
 dubadabidu bakeoff | tune | prep <video>   engine / reference experiments
-dubadabidu remote status | kill | smoke | setup-check
+dubadabidu remote status | offers | kill | destroy <id> | smoke | setup-check
 dubadabidu remote run | bakeoff | autopilot <video...>
-python -m pipeline.course ...              many videos, one pod (from a clone)
-python -m pipeline.experiments ...         queue experiments (specs/experiments.yaml) on one pod
+python -m pipeline.course ...              many videos, one GPU instance (from a clone)
+python -m pipeline.experiments ...         queue experiments (specs/experiments.yaml) on one instance
 ```
 
 Every command works on a project directory (`config.yaml`, `glossary/`, `ref/`,
@@ -171,8 +185,9 @@ Every command works on a project directory (`config.yaml`, `glossary/`, `ref/`,
 directory above the current one that holds `config.yaml`. `doctor` prints which
 one it used. `python -m dubadabidu` is the same CLI.
 
-`remote` flags: `--budget USD`, `--keep-alive` (leave the pod up to debug over
-SSH; the watchdog still fires), `--reuse` (attach to that pod).
+`remote` flags: `--budget USD`, `--keep-alive` (leave the instance up to debug
+over SSH; the reaper and watchdog still fire at the deadline), `--reuse`
+(attach to that instance).
 
 ## Configuration
 
@@ -183,7 +198,7 @@ SSH; the watchdog still fires), `--reuse` (attach to that pod).
 | File | What it sets |
 |---|---|
 | `config.yaml` | everything; defaults for a Mac |
-| `configs/config.gpu.yaml` | the pod profile: qwen + fast path, takes, RunPod GPU list, image, budget, runtime cap |
+| `configs/config.gpu.yaml` | the GPU profile: qwen + fast path, takes, the Vast offer search (price cap, CUDA floor, disk), image, budget, runtime cap |
 | `configs/config.deepseek.yaml` | translation via DeepSeek (also forwarded to every pod run) |
 | `configs/config.gemini.yaml` | translation via Google Gemini's OpenAI-compatible endpoint. Its model id is **unverified**: run `doctor` before using it |
 | `configs/experiments/config.exp.*.yaml` | experiment arms; the record behind FINDINGS.md |
@@ -227,10 +242,13 @@ per-video references measured worse (FINDINGS §2.2).
 
 ## Cost
 
-Measured on RunPod, from `ledger/runs.jsonl`: about **$1.10–1.22 per hour of video for
-all 5 languages** (~$0.22 per language), plus a fixed bootstrap of a few
-minutes per pod. RAM and vCPU are bundled with the GPU and not billed
-separately. Translation with DeepSeek costs well under $1 per video. Re-derive
+Measured on RunPod before the move to Vast.ai, from `ledger/runs.jsonl`: about
+**$1.10–1.22 per hour of video for all 5 languages** (~$0.22 per language),
+plus a fixed bootstrap of a few minutes per instance. Vast bills three things,
+all set per host: $/h while running (GPU plus disk, capped at $0.70), disk $/h
+that continues after a stop until the instance is destroyed, and bandwidth
+$/GB both ways (a fresh bootstrap downloads ~20 GB). `remote offers` shows all
+three; each run's ledger row records them with an estimated bandwidth bill. Translation with DeepSeek costs well under $1 per video. Re-derive
 the number from your own runs instead of quoting it:
 `python -c "from dubadabidu.core.runlog import cost_per_video_hour as c; print(c())"`.
 Always cap a run with `--budget` and check `remote status` afterwards.
@@ -283,12 +301,11 @@ or closed by evidence (`ledger/FINDINGS.md`, CLOSED table).
 - The 20-video batch (~15 min/video of review on worst-first pages), then
   publish per-language audio (YouTube multi-language audio; `per_language`
   MP4s as the fallback).
-- Point `runpod.image` at the GHCR tag once `.github/workflows/image.yml` has
-  pushed one, then `remote setup-check` (never trust an image tag).
 - Widen `specs/batch.yaml` `policy.langs` from `[en]` to all five (a human edit).
 
 **Planned**
-- Vast.ai as the second provider — docs/MIGRATION_VAST.md.
+- Vast.ai validation ladder (docs/MIGRATION_VAST.md §8): `remote status`,
+  `remote offers`, `remote smoke`, the kill-switch drill, `remote setup-check`.
 
 **Deferred, each with its trigger**
 - Enhancement / bandwidth pass — 24 kHz dullness audible through real speakers.
