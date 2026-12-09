@@ -10,7 +10,8 @@ Everything that ships is one package, `src/dubadabidu/`. A module may import
 from its own layer and the layers below it, never above:
 
 ```
-cli          argument parsing, doctor, report, the remote commands
+cli          argument parsing, doctor, report, the remote commands, the
+             local API (server.py)
 workflows    multi-step flows: preamble, autopilot, course, migrate, job (dub)
 lab          experiments: bakeoff, tune, prep, the experiment queue
 infra        the remote GPU lifecycle (infra/remote/)

@@ -13,7 +13,7 @@ def build_parser() -> argparse.ArgumentParser:
                                     "evaluate", "review", "tune", "prep",
                                     "preamble", "batch", "autopilot",
                                     "verdicts", "bakeoff", "remote", "refit",
-                                    "migrate", "dub"])
+                                    "migrate", "dub", "serve"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--langs", default=None)
     ap.add_argument("--from", dest="from_stage", default="s1_extract",
@@ -61,6 +61,14 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--events", default=None,
                     help="`dub`: write JSON-lines progress events here; '-' "
                          "is stdout, and then everything else goes to stderr")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="`serve`: address to bind (default this machine only)")
+    ap.add_argument("--port", type=int, default=8765,
+                    help="`serve`: TCP port (default 8765)")
+    ap.add_argument("--allow-origin", dest="allow_origin", action="append",
+                    default=None,
+                    help="`serve`: a browser origin allowed to call the API, "
+                         "e.g. tauri://localhost; REPEATABLE")
     ap.add_argument("--budget", type=float, default=None,
                     help="hard USD cap for `remote` (auto-destroys the instance); "
                          "default remote.budget_usd")

@@ -218,6 +218,7 @@ dubadabidu preamble <video>                pass 1: s1 + s2 + reference candidate
 dubadabidu qc | report | evaluate | review <video>
 dubadabidu verdicts <video> <export.json>  write review-page verdicts back
 dubadabidu dub <job.json> [--events -]     voice text another app already approved (see below)
+dubadabidu serve [--port 8765]             the same, as a local HTTP API shaped like ElevenLabs'
 dubadabidu batch [video...]                per-video × per-language matrix
 dubadabidu autopilot <video...>            spec-driven accept/fix loop (docs/AUTOPILOT.md)
 dubadabidu refit                           propose qc weights from your ratings (never applies them)
@@ -291,6 +292,34 @@ speaks the approved text and nothing else.
   vocals-only WAV, the SRT) and, per segment, the fit verdict, the text actually
   spoken, the placed timing and `needs_review`, which is set when the dub speaks
   a shorter variant, overflowed, or drifted past its budget.
+
+### The local API
+
+`dubadabidu serve` puts the same jobs behind a local HTTP API whose routes and
+field names follow ElevenLabs' dubbing API, so a client can switch between the
+two with little change:
+
+| Route | What it does |
+|---|---|
+| `POST /v1/dubbing` | queue a dub; the body is the job JSON above, with absolute paths. Returns `dubbing_id` and `expected_duration_sec` (a rough hint) |
+| `GET /v1/dubbing/{id}` | `status` is `dubbing`, `dubbed` or `failed`, plus `stage`, `queue_position`, `error` and `media_metadata` |
+| `GET /v1/dubbing/{id}/audio/{lang}` | the dubbed track (m4a) |
+| `GET /v1/dubbing/{id}/transcript/{lang}?format_type=srt` | the subtitles |
+| `GET /v1/dubbing/{id}/result` | `result.json`, with per-segment `needs_review` |
+| `GET /v1/dubbing/{id}/events` | the progress events so far |
+| `GET /v1/dubbing` | every dub |
+| `DELETE /v1/dubbing/{id}` | cancel and forget |
+
+- **One dub at a time:** the rest queue, and each dub runs as its own
+  `dubadabidu dub` process. Dubs live under `work/.api/`, and a restarted server
+  re-queues unfinished ones.
+- **Security:** it binds `127.0.0.1`, and every request needs an `xi-api-key`
+  header: `$DUBADABIDU_API_KEY`, else a key generated once into `.api_key`
+  in the project (git ignores it). Requests from a browser page (an `Origin`
+  header) are refused unless that origin is allowed with `--allow-origin`,
+  for example `--allow-origin tauri://localhost`.
+- **Settings:** `--overlay`, `--engine`, `--config` and `--project` given to
+  `serve` apply to every dub it runs.
 
 ## Configuration
 

@@ -9,6 +9,7 @@
   dubadabidu qc input/a.mp4
   dubadabidu report input/a.mp4              # per-language fit/QC summary table
   dubadabidu dub job.json --events -         # voice approved text (core/job.py)
+  dubadabidu serve [--port 8765]             # local ElevenLabs-shaped API (cli/server.py)
 """
 from __future__ import annotations
 import logging, subprocess, sys
@@ -83,6 +84,17 @@ def main() -> None:
     if a.cmd == "refit":  # M4: propose qc.eval.weights from accumulated ratings
         from dubadabidu.review import refit
         sys.exit(refit.run(cfg, langs))
+    if a.cmd == "serve":  # the ElevenLabs-shaped local API (cli/server.py)
+        from dubadabidu.cli.server import serve
+        child = [sys.executable, "-m", "dubadabidu", "--project", str(project.root),
+                 "--config", str(config_path)]
+        for ov in a.overlay or []:
+            child += ["--overlay", ov]
+        if a.engine:
+            child += ["--engine", a.engine]
+        serve(project.root, cfg.work_dir, child, a.host, a.port,
+              a.allow_origin or [])
+        return
     if not a.rest:
         ap.error("missing video path(s)")
 
