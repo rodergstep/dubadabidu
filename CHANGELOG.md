@@ -42,6 +42,14 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   estimated bandwidth bill.
 
 ### Changed
+- Python 3.12 to 3.14 (`requires-python = ">=3.12,<3.15"`, was `>=3.11,<3.13`).
+  The Mac venv moves to 3.14 and gets the same numpy 2.5.4, scipy 1.18.1 and
+  networkx 3.7 as the GPU instance, which stays on its image's 3.12 with an
+  unchanged package set. CI runs both 3.12 and 3.14. pydub imports `audioop`,
+  which Python 3.13 removed, so `audioop-lts` is a direct dependency on 3.13+;
+  three `standard-*` stdlib back-ports also arrive there through librosa's
+  dependencies. `.python-version` pins the local venv to 3.14. Python 3.11 is
+  no longer supported.
 - `dubadabidu remote` rents on **Vast.ai** instead of RunPod. The config
   block is `remote:` (was `runpod:`), with the offer search under
   `remote.vast:`; the key is `VAST_API_KEY` (was `RUNPOD_API_KEY`). Offers are

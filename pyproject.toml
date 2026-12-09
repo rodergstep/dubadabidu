@@ -4,7 +4,7 @@ version = "1.0.0"
 description = "Ukrainian -> multilingual AI video dubbing with voice cloning (Qwen3-TTS)"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
-requires-python = ">=3.11,<3.13"   # 3.11 = Mac venv, 3.12 = pod + CI; numpy 2.4 dropped 3.10
+requires-python = ">=3.12,<3.15"   # 3.14 = Mac venv + CI, 3.12 = GPU instance + CI; numpy 2.5 dropped 3.11
 dependencies = [
   "faster-whisper==1.2.1",
   # faster-whisper's own av dependency, capped: PyAV 19 removed the
@@ -30,6 +30,8 @@ dependencies = [
   "soundfile==0.14.0",
   "librosa==0.11.0",
   "pydub==0.25.1",
+  # pydub imports audioop, which Python 3.13 removed from the stdlib.
+  "audioop-lts==0.2.2; python_version >= '3.13'",
   "openai==2.52.0",
   "jiwer==4.0.0",
   "num2words==0.5.14",    # digit->word expansion in backcheck WER normalization
@@ -168,7 +170,7 @@ explicit = true
 torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'linux'" }]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 extend-exclude = ["third_party", "venvs", "work"]
 
 [tool.ruff.lint]

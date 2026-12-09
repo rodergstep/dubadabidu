@@ -73,7 +73,8 @@ content-hash cache re-synthesizes only the segments that changed.
 ## Requirements
 
 - **The machine you run it from:** an Apple Silicon Mac or Linux x86_64, with
-  Python 3.11 or 3.12.
+  Python 3.12 to 3.14 (the GPU instance runs 3.12; 3.14 is what the Mac
+  setup is tested on).
 - **Tools:** [uv](https://docs.astral.sh/uv/), and `ffmpeg` 7.x on `PATH`. An
   ffmpeg built with librubberband stretches more cleanly; without it s5 uses
   atempo, and `doctor` tells you which you have.

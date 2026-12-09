@@ -12,15 +12,18 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both ends of pyproject's >=3.12,<3.15, which are also the two
+        # interpreters that run this code: 3.12 is the GPU instance's (the
+        # image in remote.image, config.gpu.yaml), 3.14 the Mac's venv.
+        python-version: ["3.12", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          # Match the GPU instance, not the Mac. Its image (remote.image in
-          # config.gpu.yaml) runs python3.12; CI on
-          # 3.11 would stop testing the version production actually runs.
-          # pyproject allows >=3.11,<3.13, so 3.12 is the top of the range.
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
 
       # The heavy ML stack (torch, speechbrain, distillmos, audio-separator) is
       # NOT installed: it is hundreds of MB and none of it is needed by the
@@ -56,7 +59,8 @@ jobs:
       - name: install
         run: |
           python -m pip install --upgrade pip
-          pip install pytest pyyaml soundfile numpy pydub srt num2words pydantic
+          pip install pytest pyyaml soundfile numpy pydub srt num2words pydantic \
+            "audioop-lts==0.2.2; python_version >= '3.13'"
 
       - name: audit (config wiring, stage graph, cache keys, shadowed imports)
         run: pytest -q tests/test_audit.py -s

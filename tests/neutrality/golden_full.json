@@ -92,7 +92,7 @@
  "fingerprint": {
   "ffmpeg": "ffmpeg version 8.1.2 Copyright (c) 2000-2026 the FFmpeg developers",
   "librosa": "0.11.0",
-  "numpy": "2.4.6",
+  "numpy": "2.5.4",
   "pedalboard": "0.9.24",
   "pydub": "0.25.1",
   "soundfile": "0.14.0",
@@ -304,7 +304,7 @@
  "mode": "full",
  "printed": [
   "$ dubadabidu run input/clip.mp4 --engine edge --langs en,ru --overlay neutrality.yaml --to s2_transcribe\n[s1] done: work/clip/vocals.wav, work/clip/background.wav\n",
-  "$ dubadabidu run input/clip.mp4 --engine edge --langs en,ru --overlay neutrality.yaml --from s3_translate --to s5_fit\nDistillMOS variant 7 weights loaded from: /Users/diadumenoss/Documents/projects/dubadabidu/.venv/lib/python3.11/site-packages/distillmos/weights/distill_mos_v7.pt\n",
+  "$ dubadabidu run input/clip.mp4 --engine edge --langs en,ru --overlay neutrality.yaml --from s3_translate --to s5_fit\nDistillMOS variant 7 weights loaded from: /Users/diadumenoss/Documents/projects/dubadabidu/.venv/lib/python3.14/site-packages/distillmos/weights/distill_mos_v7.pt\n",
   "$ dubadabidu run input/clip.mp4 --engine edge --langs en,ru --overlay neutrality.yaml --from s6_mix\n[s7] work/clip/subs_en.srt\n[s7] work/clip/subs_ru.srt\n[s7] work/clip/subs_uk.srt\n[s8] output/clip_multi.mp4\n[s8] output/clip_en.mp4\n[s8] output/clip_ru.mp4\n",
   "$ dubadabidu run input/clip.mp4 --engine edge --langs en,ru --overlay neutrality.yaml --from s3_translate\n[s7] work/clip/subs_en.srt\n[s7] work/clip/subs_ru.srt\n[s7] work/clip/subs_uk.srt\n[s8] output/clip_multi.mp4\n[s8] output/clip_en.mp4\n[s8] output/clip_ru.mp4\n",
   "$ dubadabidu qc input/clip.mp4 --engine edge --langs en,ru --overlay neutrality.yaml\n[qc] en: 3 flagged (WER>0.15 or overflow)\n      u0001  wer=1.0  fit=ok\n      u0002  wer=1.0  fit=ok\n      u0003  wer=1.0  fit=overflow\n[qc] ru: 3 flagged (WER>0.15 or overflow)\n      u0001  wer=1.0  fit=ok\n      u0002  wer=1.0  fit=ok\n      u0003  wer=1.0  fit=overflow\n\n[evaluate] en  (floor=0.116  ceiling=0.253)\nid      score   sim2  simcal   mos mosmin  f0st  tempo       fit\n----------------------------------------------------------------\nu0003   0.057  0.047   0.000  1.47   1.47  1.90  1.120  overflow\nu0001   0.227  0.017   0.000  1.36   1.36  2.36  1.000        ok\nu0002   0.235  0.002   0.000  1.40   1.40  2.40  1.000        ok\nmeans: score=0.173 sim_cal=0.000 mos=1.41\n\n[evaluate] ru  (floor=0.218  ceiling=0.253)\nid      score   sim2  simcal   mos mosmin  f0st  tempo       fit\n----------------------------------------------------------------\nu0001   0.126  0.271   1.000  1.40   1.40  0.95  1.000        ok\nu0002   0.161  0.223   0.149  1.47   1.47  1.30  1.000        ok\nu0003   0.172  0.231   0.364  1.31   1.31  3.73  1.120  overflow\nmeans: score=0.153 sim_cal=0.504 mos=1.39\n\n<PROJECT>/input/clip.mp4 — 3 utterances, 6s | stages: {'s2': 'done', 's3_en': 'done', 's3_ru': 'done', 's4_en': 'done', 's4_ru': 'done', 's5_en': 'done', 's5_ru': 'done', 's6_en': 'done', 's6_ru': 'done'}\nlang      engine   ok  stretch  shorten  overflow  overlap  wer>thr  score<f  adeq<f\n------------------------------------------------------------------------------------\nen          edge    2        0        0         1        0        3        3       1\nru          edge    2        0        0         1        0        3        3       1\n",
