@@ -59,7 +59,12 @@ def python_for(engine: str, t: Tts | None = None) -> str:
 
 def available(engine: str, t: Tts | None = None) -> bool:
     """Is the engine's environment here? A path check only — nothing starts."""
-    return engine in SPECS and Path(python_for(engine, t)).exists()
+    if engine not in SPECS:
+        return False
+    try:
+        return Path(python_for(engine, t)).exists()
+    except PermissionError:   # /root is 0700 to a non-root user: not ours to run
+        return False
 
 
 # ── ESpeech's stress notation ─────────────────────────────────────────────

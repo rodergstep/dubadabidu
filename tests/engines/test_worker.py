@@ -20,6 +20,10 @@ from dubadabidu.engines.tts import worker as W
 from tests.cfgs import toy_tts
 from tests.paths import config
 
+# The worker resamples each take with ffmpeg; CI has none (Q13: the audio
+# stack runs on the dev Mac).
+needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+
 FAKE = '''
 import sys
 import numpy as np, soundfile as sf
@@ -63,6 +67,7 @@ def _t(ref: Path, **kw: object):
                     "sample_rate": 24000, **kw})
 
 
+@needs_ffmpeg
 def test_worker_round_trip_resamples_and_survives_noise(fake_engine: Path, tmp_path: Path) -> None:
     out = tmp_path / "take.wav"
     W.synth("fake", "Привет.", "ru", out, _t(fake_engine))
@@ -71,6 +76,7 @@ def test_worker_round_trip_resamples_and_survives_noise(fake_engine: Path, tmp_p
     W.synth("fake", "Ещё.", "ru", tmp_path / "t2.wav", _t(fake_engine))   # same process
 
 
+@needs_ffmpeg
 def test_an_engine_error_is_reported_and_the_worker_lives_on(fake_engine: Path,
                                                              tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="bad text"):
@@ -78,6 +84,7 @@ def test_an_engine_error_is_reported_and_the_worker_lives_on(fake_engine: Path,
     W.synth("fake", "ok", "ru", tmp_path / "y.wav", _t(fake_engine))
 
 
+@needs_ffmpeg
 def test_a_dead_worker_is_restarted_on_the_next_call(fake_engine: Path, tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="exited"):
         W.synth("fake", "die", "ru", tmp_path / "x.wav", _t(fake_engine))
@@ -143,6 +150,7 @@ def test_espeech_cache_key_follows_its_reference_transcript() -> None:
     assert M.synth_hash("t", "en", a) == M.synth_hash("t", "en", b)       # qwen x-vector does not
 
 
+@needs_ffmpeg
 def test_an_engine_with_its_own_reference_clones_from_it(fake_engine: Path,
                                                          tmp_path: Path) -> None:
     own = tmp_path / "own.wav"
@@ -185,3 +193,12 @@ def test_the_shipped_espeech_reference_fits_it() -> None:
         pytest.skip(f"{own['wav']} not on this machine")
     info = sf.info(own["wav"])
     assert info.frames / info.samplerate <= W.SPECS["espeech"].max_ref_s + 0.05
+
+
+def test_an_unreadable_pod_path_is_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A non-root user (CI's runner, a Vast/Mac shell) cannot stat inside /root:
+    that is "not installed here", not a crash."""
+    def denied(self: Path, *a: object, **k: object) -> bool:
+        raise PermissionError(13, "Permission denied", str(self))
+    monkeypatch.setattr(Path, "exists", denied)
+    assert not W.available("espeech")
