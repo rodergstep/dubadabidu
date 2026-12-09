@@ -175,7 +175,7 @@ def test_the_cache_key_follows_an_engines_own_reference() -> None:
 def test_pod_install_snippets_parse_and_agree_with_the_adapter() -> None:
     from dubadabidu.infra.remote.bootstrap import ENGINE_PYTHON
     setup = yaml.safe_load(config("config.gpu.yaml").read_text(encoding="utf-8"))
-    snippets = setup["runpod"]["engine_setup"]
+    snippets = setup["remote"]["engine_setup"]
     for engine, spec in W.SPECS.items():
         if engine == "fake":
             continue

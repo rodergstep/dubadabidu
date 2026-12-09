@@ -28,31 +28,29 @@ def test_torch_pin_and_cuda_filter_move_together():
     version 12040)". A silent CPU fallback at full GPU price is this project's
     most expensive recurring failure.
 
-    So the pin and the host filter are ONE decision. Emptying
-    allowed_cuda_versions without dropping torch back to 2.6.0 re-creates the
-    exact failure, and nothing else in the repo would catch it before a pod."""
+    So the pin and the host filter are ONE decision. Dropping
+    remote.vast.min_cuda without dropping torch back to 2.6.0 re-creates the
+    exact failure, and nothing else in the repo would catch it before a box."""
     import yaml
     from dubadabidu.core.logic import deep_merge
     cfg = deep_merge(yaml.safe_load(open("config.yaml", encoding="utf-8")),
                      yaml.safe_load(open(config("config.gpu.yaml"), encoding="utf-8")))
-    rp = validate(cfg).runpod
+    rmt = validate(cfg).remote
     setup = open("pyproject.toml", encoding="utf-8").read()
     import re
     m = re.search(r'"torch==(\d+)\.(\d+)\.\d+"', setup)
     assert m, "no torch pin found in pyproject.toml"
     major, minor = int(m.group(1)), int(m.group(2))
-    # driver floor actually requested: v2 minCudaVersion, or min of an exact list
-    allowed = ([float(rp.min_cuda_version)] if rp.min_cuda_version
-               and not rp.allowed_cuda_versions else
-               [float(v) for v in rp.allowed_cuda_versions or []])
+    # the driver floor the offer search sends (cuda_max_good >= min_cuda)
+    allowed = [float(rmt.vast.min_cuda)] if rmt.vast.min_cuda else []
     if (major, minor) > (2, 6):
         assert allowed, (
             f"torch {major}.{minor} needs a CUDA>=12.6 driver, but "
-            f"allowed_cuda_versions is empty -> the scheduler may hand over a "
+            f"remote.vast.min_cuda is empty -> the search may hand over a "
             f"12.4 host and CUDA silently goes False. Pin torch 2.6.0 or set "
             f"the filter.")
         assert min(allowed) >= 12.6, (
-            f"allowed_cuda_versions {allowed} admits a driver older than 12.6, "
+            f"remote.vast.min_cuda {allowed} admits a driver older than 12.6, "
             f"which cannot run torch {major}.{minor} (oldest build is cu126)")
 
 
@@ -75,11 +73,9 @@ def test_torch_wheel_matches_the_oldest_allowed_driver():
     from dubadabidu.core.logic import deep_merge
     cfg = deep_merge(yaml.safe_load(open("config.yaml", encoding="utf-8")),
                      yaml.safe_load(open(config("config.gpu.yaml"), encoding="utf-8")))
-    rp = validate(cfg).runpod
-    # driver floor actually requested: v2 minCudaVersion, or min of an exact list
-    allowed = ([float(rp.min_cuda_version)] if rp.min_cuda_version
-               and not rp.allowed_cuda_versions else
-               [float(v) for v in rp.allowed_cuda_versions or []])
+    rmt = validate(cfg).remote
+    # the driver floor the offer search sends (cuda_max_good >= min_cuda)
+    allowed = [float(rmt.vast.min_cuda)] if rmt.vast.min_cuda else []
     # v0.5: the index is declared in pyproject [tool.uv.index] and the lock
     # records which build Linux resolves; both must name the same cuXYZ.
     setup = open("pyproject.toml", encoding="utf-8").read()
@@ -90,7 +86,7 @@ def test_torch_wheel_matches_the_oldest_allowed_driver():
     if not allowed:
         return                      # no filter -> torch must be 2.6.0 anyway
     assert m, (
-        f"allowed_cuda_versions is {allowed} but the torch install has no "
+        f"remote.vast.min_cuda is {allowed} but the torch install has no "
         f"explicit cuXYZ --index-url, so pip picks the default wheel (cu130 for "
         f"torch) which the oldest allowed driver may not support")
     wheel_cuda = float(f"{m.group(1)}.{m.group(2)}")
@@ -130,12 +126,12 @@ def test_runtime_cap_fits_a_full_hour_lesson():
     from dubadabidu.core.logic import deep_merge
     cfg = deep_merge(yaml.safe_load(open("config.yaml", encoding="utf-8")),
                      yaml.safe_load(open(config("config.gpu.yaml"), encoding="utf-8")))
-    rp = validate(cfg).runpod
+    rmt = validate(cfg).remote
     SYNTH_MIN_PER_LANG_PER_VIDEO_MIN = 30.9 / 5 / 8.13   # measured
     BOOTSTRAP_H = 7.8 / 60
     langs = len(cfg["languages"])
     need = 60.0 * SYNTH_MIN_PER_LANG_PER_VIDEO_MIN * langs / 60.0 + BOOTSTRAP_H
-    assert rp.max_runtime_hours >= need, (
-        f"max_runtime_hours={rp.max_runtime_hours} but a 1-hour lesson in "
+    assert rmt.max_runtime_hours >= need, (
+        f"max_runtime_hours={rmt.max_runtime_hours} but a 1-hour lesson in "
         f"{langs} languages needs ~{need:.2f} h — the watchdog would kill the "
         f"pod mid-run, after billing for the whole thing")

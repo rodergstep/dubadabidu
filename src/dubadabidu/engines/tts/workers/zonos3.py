@@ -5,7 +5,7 @@ reference audio alone — no transcript.
 Won the 2026-12-09 blind test 19/19 on Ukrainian against edge-tts, which the
 listener marked unusable 20/20 (FINDINGS §2.1u). On Russian it lost to ESpeech
 and to qwen, so it is routed to uk only. Runs with the python of the ZONOS3
-checkout's own uv environment (see runpod.engine_setup.zonos3)."""
+checkout's own uv environment (see remote.engine_setup.zonos3)."""
 from __future__ import annotations
 
 from _protocol import Request, serve

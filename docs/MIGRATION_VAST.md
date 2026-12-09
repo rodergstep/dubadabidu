@@ -1,18 +1,54 @@
 # Migration plan — RunPod → Vast.ai
 
-Status: PROPOSED, nothing implemented. RESTORED 2026-11-24: this is the planned
-fallback once the RunPod balance runs out — keep it. Its RunPod side is stale:
-runpod_infra.py now speaks REST v2 (minCudaVersion, startSsh, ssh.direct),
-not the v1 `/pods` calls quoted below. Re-check the Vast API before building.
+Status: IMPLEMENTED 2026-12-09 (code + unit tests); the live validation
+ladder (§8) has not run yet. Vast.ai is the only provider: the owner chose to
+remove the RunPod code, its tests, `docker/Dockerfile`, the image workflow and
+`RUNPOD_API_KEY` in the same change rather than keep them through validation.
 
-Since the restructure, runpod_infra.py is `src/dubadabidu/infra/remote/`:
-`provider.py` defines the Provider protocol this plan asks for, and
-`runpod.py` holds RunPodProvider, the only RunPod-specific module. A Vast
-provider is one more class beside it (docs/ARCHITECTURE.md). Paths below are
-the old ones.
+## As built (where it differs from the plan below)
 
-Originally written 2026-08-03 against the live Vast
-API reference (docs.vast.ai) and `pipeline/runpod_infra.py` @ b1ed88e.
+API re-checked against docs.vast.ai on 2026-12-09:
+
+- Search `POST /api/v0/bundles/`, accept `PUT /api/v0/asks/{offer}/`, show
+  `GET /api/v0/instances/{id}` (wrapped in `{"instances": {...}}`), destroy
+  `DELETE /api/v0/instances/{id}`, list `GET /api/v1/instances` (keyset
+  pagination via `next_token` / `after_token`, 25 per page), attach a key
+  `POST /api/v0/instances/{id}/ssh`. 429s carry no Retry-After; the client
+  backs off itself.
+- Units: `gpu_ram` is MB in the REST API; `storage_cost` is $/GB/month in
+  search; `inet_*_cost` is $/GB (the docs' example names the same thing
+  `internet_*_cost_per_tb`; both are read).
+- `allocated_storage` in the search body prices each offer with our disk, so
+  `dph_total` (the cap) covers GPU + disk.
+- **L3 got better than planned.** Vast injects `CONTAINER_API_KEY` (a key
+  scoped to start/stop/destroy THAT instance) and `CONTAINER_ID` into every
+  instance, so the on-box watchdog DELETEs its own instance instead of only
+  `kill -9 -1`. The account key still never reaches the box. onstart copies
+  the two variables to a root-only file (SSH sessions do not see them) and
+  arms the watchdog before SSH exists; every deadline change re-arms it over
+  SSH. `kill -9 -1` remains only as the last resort if the DELETE fails.
+- Config is `remote:` (provider-neutral fields) with the search under
+  `remote.vast:`. No `runpod:` block remains, and nothing reads one.
+  `remote.max_price_per_hr` is capped at 0.70 by the schema.
+- State file `work/.remote_active.json` records `provider`, `instance_id` and
+  `deadline`; the reaper re-reads the deadline, so re-arming is one write.
+  An old `work/.runpod_active.json` is reported by `remote status`, never
+  acted on.
+- `remote offers` (free) and `remote destroy <id>` exist; `remote status`
+  exits 1 on an untracked instance; `doctor` runs the same check.
+- The ledger row gains `provider`, `instance_id`, `gpu`, `storage_per_hr`,
+  `inet_down_per_gb`, `inet_up_per_gb` and `bandwidth_usd_est`; the deadline
+  takes the expected bandwidth bill off the budget first.
+
+Still only a live run can tell: whether `runpod/pytorch:...-ubuntu2404`
+starts sshd under `ssh_direct`; whether the per-instance key may DELETE (the
+docs say "destroy", via the CLI); whether `curl` is in the image; the GET
+shape right after a DELETE; whether `inet_down` is MB/s or Mb/s; and whether
+`dph_total` really includes `allocated_storage`.
+
+---
+
+The plan as written (paths and the RunPod side are historical):
 
 The guiding rule is the one this repo already runs on: **one unvalidated change
 at a time, cheapest validation first.** Every expensive lesson currently encoded

@@ -30,6 +30,7 @@ from pathlib import Path
 from dubadabidu.core.config.loader import load as load_config
 from dubadabidu.core.config.schema import derive
 from dubadabidu.infra.remote import provider, state, transport
+from dubadabidu.infra.remote.orchestrator import _arm as _arm_kill_layers
 from dubadabidu.infra.remote.orchestrator import _deadline, provision
 from research.stress_judge import _load_env
 from research.voice_bakeoff import ARMS, CACHE, export
@@ -41,10 +42,9 @@ RD = "/root/vb"
 GATED = ("neuphonic/neucodec", "neuphonic/neucodec-onnx-decoder")
 ARM_MINUTES = {"espeech": 35, "mova": 30, "zonos": 45}
 ZONOS_GIT = "https://github.com/Zyphra/ZONOS3-Mini.git"
-# 24 GB cards only, cheapest first: ZONOS3's CUDA server wants ~9 GB of weights
-# plus half the card for its KV cache, which a 16 GB card cannot hold.
-GPUS = ["NVIDIA L4", "NVIDIA RTX A5000", "NVIDIA GeForce RTX 3090",
-        "NVIDIA GeForce RTX 3090 Ti", "NVIDIA GeForce RTX 4090"]
+# 24 GB cards only: ZONOS3's CUDA server wants ~9 GB of weights plus half the
+# card for its KV cache, which a 16 GB card cannot hold.
+MIN_GPU_RAM_GB = 24
 
 
 def gated_cache_dirs() -> list[Path]:
@@ -124,40 +124,41 @@ def main() -> int:
 
     root = Path(".")
     cfg = load_config(root, root / "config.yaml", ["config.gpu.yaml"])
-    rp = derive(cfg.runpod, name="dubadabidu-voice-bakeoff", gpu_type_ids=GPUS,
-                container_disk_gb=80,
-                assumed_price_per_hr=PRICE_CAP, max_runtime_hours=2.0)
-    print(f"GPUs (cheapest first): {rp.gpu_type_ids}\nprice cap ${PRICE_CAP}/h, "
+    rmt = derive(cfg.remote, name="dubadabidu-voice-bakeoff", disk_gb=80,
+                 max_price_per_hr=PRICE_CAP, max_runtime_hours=2.0,
+                 vast=derive(cfg.remote.vast, min_gpu_ram_gb=MIN_GPU_RAM_GB))
+    print(f">= {MIN_GPU_RAM_GB} GB cards, cheapest first\nprice cap ${PRICE_CAP}/h, "
           f"budget ${a.budget}")
     if a.check:
         print(f"pod script: {CACHE / 'pod.sh'}")
         return 0
 
-    deadline = _deadline(rp, a.budget)
-    pid, host, port = provision(rp, deadline)
+    deadline = _deadline(rmt, a.budget)
+    pid, host, port = provision(rmt, deadline)
     t0 = time.time()
     ok = False
     try:
-        price = provider.active().price(provider.active().get(pid))
+        p = provider.active(rmt.provider)
+        price = p.bill(p.get(pid)).running_per_hr
         if price is None or float(price) > PRICE_CAP:
             print(f"PRICE ${price}/h is over the ${PRICE_CAP}/h cap (or unknown) — "
-                  f"terminating before any work", flush=True)
+                  f"destroying before any work", flush=True)
             return 3
-        provider.active().arm_watchdog(rp, host, port, deadline - time.time())
-        transport.ssh_exec(rp, host, port, f"mkdir -p {RD}/out /root/hf/hub", timeout=60)
+        _arm_kill_layers(rmt, host, port, deadline)
+        transport.ssh_exec(rmt, host, port, f"mkdir -p {RD}/out /root/hf/hub", timeout=60)
         for f in [*Path("research/voices").glob("*.py"), CACHE / "ref.wav", CACHE / "pod.sh",
                   *jobs]:
-            transport.rsync(rp, port, str(f), f"root@{host}:{RD}/")
+            transport.rsync(rmt, port, str(f), f"root@{host}:{RD}/")
         for d in gated:
-            transport.rsync(rp, port, str(d), f"root@{host}:/root/hf/hub/")
-        transport.ssh_exec(rp, host, port, f"bash {RD}/pod.sh 2>&1",
+            transport.rsync(rmt, port, str(d), f"root@{host}:/root/hf/hub/")
+        transport.ssh_exec(rmt, host, port, f"bash {RD}/pod.sh 2>&1",
                            timeout=max(60, int(deadline - time.time())))
-        transport.rsync(rp, port, f"root@{host}:{RD}/out/", str(CACHE / "out") + "/",
+        transport.rsync(rmt, port, f"root@{host}:{RD}/out/", str(CACHE / "out") + "/",
                         check=False)
     finally:
-        ok = state.terminate_pod(pid)
-        state._clear_state() if ok else None
-        print(f"\npod {pid} terminated={ok}; {(time.time() - t0) / 60:.1f} min after SSH",
+        state._terminate_tracked()
+        ok = state.tracked_id() is None
+        print(f"\ninstance {pid} destroyed={ok}; {(time.time() - t0) / 60:.1f} min after SSH",
               flush=True)
     subprocess.run([sys.executable, "-m", "research.voice_bakeoff", "ingest"], check=False)
     return 0 if ok else 2

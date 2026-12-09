@@ -4,7 +4,7 @@
 ESpeech (ru) and ZONOS3 (uk) won the 2026-12-09 blind test (FINDINGS §2.1u),
 and neither fits the main venv: qwen-tts pins transformers==4.57.3, F5-TTS
 brings its own stack, and ZONOS3 is a uv-locked workspace with SGLang. So each
-is installed into its own environment on the pod (runpod.engine_setup) and
+is installed into its own environment on the GPU instance (remote.engine_setup) and
 runs as one persistent worker process: the model loads once, every take after
 that is one JSON line each way (workers/_protocol.py).
 
@@ -178,7 +178,7 @@ def _check_reference(engine: str, spec: WorkerSpec, t: Tts) -> None:
         # s5 reads it as "this engine is not installed here"
         raise FileNotFoundError(
             f"{engine} is not installed here ({python_for(engine, t)} missing) — it "
-            f"runs on a pod, installed by runpod.engine_setup.{engine} in "
+            f"runs on a pod, installed by remote.engine_setup.{engine} in "
             f"config.gpu.yaml, or point tts.engine_python.{engine} at a local install")
     ref_wav, ref_text = t.reference(engine)
     if spec.needs_ref_text and not ref_text.strip():

@@ -93,7 +93,7 @@ def doctor(cfg: Config, project: str = "") -> int:
         except ImportError:
             # A GPU engine missing on a machine with no CUDA is CORRECT, not a
             # fault: the remote flow runs s1/s2/s5-s8 here and only s4 on the
-            # pod, which installs qwen itself from runpod.engine_setup. Failing
+            # GPU instance, which installs it from remote.engine_setup. Failing
             # doctor for it made every local run end in "doctor: fix items
             # above" over a thing nobody should fix — and a health check that
             # reports a non-problem is one people learn to ignore, which is
@@ -101,10 +101,10 @@ def doctor(cfg: Config, project: str = "") -> int:
             # Still a hard failure on a CUDA box, and still a failure here if
             # the remote path is not configured, because then there is nowhere
             # for synthesis to happen at all.
-            remote_ready = bool(os.environ.get("RUNPOD_API_KEY"))
+            remote_ready = bool(os.environ.get("VAST_API_KEY"))
             if dev != "cuda" and remote_ready:
                 print(f"  [i ] python: {mod} not installed locally — fine: "
-                      f"the pod installs it (runpod.engine_setup in "
+                      f"the GPU instance installs it (remote.engine_setup in "
                       f"config.gpu.yaml).")
             else:
                 check(f"python: {mod}", False, hint)
@@ -125,31 +125,47 @@ def doctor(cfg: Config, project: str = "") -> int:
               f"pre-text_src keys: `dubadabidu migrate` lists them, --apply "
               f"rewrites them")
     # remote (M2) readiness — informational; only needed for `dubadabidu remote`
-    if os.environ.get("RUNPOD_API_KEY"):
-        rp = cfg.runpod
-        key_path = Path(rp.ssh_key).expanduser()
+    if os.environ.get("VAST_API_KEY"):
+        rmt = cfg.remote
+        key_path = Path(rmt.ssh_key).expanduser()
         check("remote: ssh_key", key_path.exists(),
               f"private key {key_path} missing (ssh-keygen -t ed25519 -f "
               f"{key_path})")
-        # its PUBLIC half is what the pod gets (PUBLIC_KEY env): without it
-        # the pod comes up and sshd never lets this client in
+        # its PUBLIC half is attached to every instance: without it the
+        # instance comes up and sshd never lets this client in
         check("remote: ssh_key .pub", Path(f"{key_path}.pub").exists(),
               f"{key_path}.pub missing (ssh-keygen -y -f {key_path} > "
               f"{key_path}.pub)")
-        hold = float(rp.hold_on_failure_min or 0)
-        print(f"  [i ] remote ready: budget cap ${rp.budget_usd} | "
-              f"no capacity: retry every {rp.capacity_retry_s:.0f}s for "
-              f"{rp.capacity_wait_min:.0f} min | on task failure: "
-              + (f"pod held {hold:.0f} min for a hotfix"
-                 if hold > 0 else "pod terminated (hold off)"))
-        if "runpod" not in cfg.model_fields_set:
-            print("  [i ] runpod block not in this config: pass "
-                  "`--overlay config.gpu.yaml` to see the pod settings")
+        hold = float(rmt.hold_on_failure_min or 0)
+        print(f"  [i ] remote ready ({rmt.provider}): <= ${rmt.max_price_per_hr}/h, "
+              f"budget cap ${rmt.budget_usd}, {rmt.disk_gb} GB disk | on task "
+              f"failure: "
+              + (f"instance held {hold:.0f} min for a hotfix"
+                 if hold > 0 else "instance destroyed (hold off)"))
+        if "remote" not in cfg.model_fields_set:
+            print("  [i ] remote block not in this config: pass "
+                  "`--overlay config.gpu.yaml` to see the GPU settings")
+        _check_leaks(cfg, check)
     else:
-        print("  [i ] remote (`dubadabidu remote`) off: set RUNPOD_API_KEY in "
-              ".env to enable GPU pod automation")
+        print("  [i ] remote (`dubadabidu remote`) off: set VAST_API_KEY in "
+              ".env to enable GPU automation")
     print("doctor:", "all good" if ok else "fix items above")
     return 0 if ok else 1
+
+
+def _check_leaks(cfg: Config, check: Callable[[str, object, str], None]) -> None:
+    """Kill layer L4: Vast has no server-side self-destruct, so an instance
+    the state file does not track bills until someone looks. Informational
+    when the API cannot be reached."""
+    from dubadabidu.infra.remote import diagnostics, provider
+    try:
+        leaked = diagnostics.leaks(cfg)
+    except (provider.ProviderError, OSError) as e:
+        print(f"  [i ] remote instances not checked ({type(e).__name__}: {e})")
+        return
+    check("remote: no untracked instances", not leaked,
+          f"{leaked} billing and untracked — `dubadabidu remote status`, then "
+          f"`dubadabidu remote destroy <id>`")
 
 
 def _check_translation_models(tcfg: Translation,

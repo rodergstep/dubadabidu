@@ -201,7 +201,7 @@ def run(project: Path, full: bool = False) -> dict[str, object]:
     _no_network()
     _record_subprocess()
     os.environ["TRANSLATE_API_KEY"] = "fake-key"
-    os.environ.pop("RUNPOD_API_KEY", None)
+    os.environ.pop("VAST_API_KEY", None)
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
     cwd = Path.cwd()

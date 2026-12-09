@@ -26,13 +26,12 @@ constraint sets agree:
   as cu132 (13.2 drivers). torchaudio cannot be dropped (speechbrain, distillmos,
   audiobox-aesthetics and Qwen3-TTS import it); the repo's own only call is
   `functional.resample`.
-- **Host driver floor:** `runpod.min_cuda_version: "13.0"` (REST v2
-  `gpu.minCudaVersion`) must be at least torch's cu-build (13.0).
-  History: RunPod's default hosts once had a CUDA 12.4 driver, which is why
+- **Host driver floor:** `remote.vast.min_cuda: "13.0"` (the offer search's
+  `cuda_max_good >= 13.0`) must be at least torch's cu-build (13.0).
+  History: a default-scheduled host once had a CUDA 12.4 driver, which is why
   torch sat at 2.6.0 until 2026-08-02; the filter fixed the HOST, not the pin.
-- **The pod installs the lock** (`uv sync --frozen` in `REMOTE_SETUP`), then qwen
-  from `runpod.engine_setup`. The prebuilt image (`docker/Dockerfile`) bakes the
-  same thing and is used only when its lock stamp matches.
+- **The GPU instance installs the lock** (`uv sync --frozen` in `REMOTE_SETUP`),
+  then qwen from `remote.engine_setup`.
 - Kept from the 2.6 era, still true: qc reads audio via **soundfile**, never
   `torchaudio.load` (it delegates to torchcodec from 2.9; a static test forbids
   it), and ECAPA + Distill-MOS scores are bit-identical across 2.6, 2.11 and
@@ -185,7 +184,7 @@ uk -> `zonos3`; `tts.engine_by_lang` or `--engine` still override it.
 Neither fits the main venv, so each lives in its OWN environment on the pod and
 runs as one persistent worker process (`engines/tts/worker.py`, workers in
 `engines/tts/workers/`): the model loads once, each take is one JSON line each
-way. `runpod.engine_setup.{espeech,zonos3}` installs them:
+way. `remote.engine_setup.{espeech,zonos3}` installs them:
 
 - **ESpeech-TTS-1 RL-V2** (`ESpeech/ESpeech-TTS-1_RL-V2`, F5-TTS) — Apache-2.0.
   `/root/venvs/espeech`, `f5-tts==1.2.0`. Clones from the reference audio AND
@@ -206,7 +205,7 @@ dubadabidu bakeoff input/sketch60/sketch60.mp4 --langs en --overlay config.gpu.y
 dubadabidu remote bakeoff input/sketch60/sketch60.mp4 --langs en   # on a pod
 ```
 
-On a pod, `runpod.engine_setup` (config.gpu.yaml) installs each engine in
+On a GPU instance, `remote.engine_setup` (config.gpu.yaml) installs each engine in
 `bakeoff.engines` into the main venv first; an engine whose snippet is empty or
 fails is reported unavailable and skipped. Writes
 `work/<video>/bakeoff/bakeoff_<lang>.md` (scorecard + ADOPT/keep verdict vs

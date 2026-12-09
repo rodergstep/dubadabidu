@@ -173,7 +173,7 @@ def test_ledger_cost_helper_ignores_runs_with_no_audio():
 
 
 def test_declared_pins_satisfy_the_engine_that_installs_later():
-    """qwen installs from runpod.engine_setup, AFTER `pip install -e '.[dev]'`,
+    """qwen installs from remote.engine_setup, AFTER `pip install -e '.[dev]'`,
     so anything this project declares must already satisfy it or the engine
     install cannot be resolved.
 
@@ -206,14 +206,14 @@ def test_reused_pods_reach_the_ledger_with_a_price():
     cost_per_video_hour averages the zeros in. Measured 2026-08-09: two real
     A/B arms billed ~20 min of pod time and recorded as free."""
     src = remote_source()
-    body = src.split("alive = state._live_pod() if reuse else None", 1)[1]
+    body = src.split("alive = state._live_instance() if reuse else None", 1)[1]
     branch = body.split("else:", 1)[0]
-    assert "_LAST_POD.update" in branch, (
-        "the --reuse branch does not stamp _LAST_POD, so its runs land in "
+    assert "_LAST_RUN.update" in branch, (
+        "the --reuse branch does not stamp _LAST_RUN, so its runs land in "
         "runs.jsonl with price_per_hr 0 and cost $0.000")
-    assert "provider.active().price(info)" in branch, (
-        "the reuse branch must read the REAL rate from the API, not fall back "
-        "to assumed_price_per_hr (deliberately the worst case, ~2.5x high)")
+    assert "p.bill(info).running_per_hr" in branch, (
+        "the reuse branch must read the REAL rate from the API, not the "
+        "price cap (the worst case)")
 
 
 def test_ru_icl_arms_differ_in_exactly_one_axis():
@@ -419,7 +419,7 @@ def test_no_comment_states_a_stale_runtime_cap():
     import re
     import yaml
     text = config("config.gpu.yaml").read_text(encoding="utf-8")
-    actual = yaml.safe_load(text)["runpod"]["max_runtime_hours"]
+    actual = yaml.safe_load(text)["remote"]["max_runtime_hours"]
     claims = re.findall(r"(?:caps? a run at|capped at[^\n]*?=)\s*([\d.]+)\s*h",
                         text)
     bad = [c for c in claims if abs(float(c) - float(actual)) > 1e-9]
@@ -428,16 +428,19 @@ def test_no_comment_states_a_stale_runtime_cap():
         f"max_runtime_hours is {actual}")
 
 
-def _doctor_lines(monkeypatch, *, device, runpod_key):
+def _doctor_lines(monkeypatch, *, device, remote_key):
     """Run doctor with a faked torch device / env and capture what it printed."""
     import io
     import contextlib
     from dubadabidu.cli import health as dub
     monkeypatch.setattr(dub, "torch_device", lambda: device)
-    if runpod_key:
-        monkeypatch.setenv("RUNPOD_API_KEY", "x")
+    if remote_key:
+        monkeypatch.setenv("VAST_API_KEY", "x")
     else:
-        monkeypatch.delenv("RUNPOD_API_KEY", raising=False)
+        monkeypatch.delenv("VAST_API_KEY", raising=False)
+    # the leak check (L4) would call the Vast API: an empty account here
+    from dubadabidu.infra.remote import diagnostics
+    monkeypatch.setattr(diagnostics, "leaks", lambda cfg: [])
     import yaml
     from dubadabidu.core.logic import deep_merge
     cfg = deep_merge(yaml.safe_load((ROOT / "config.yaml").read_text()),
@@ -451,10 +454,10 @@ def _doctor_lines(monkeypatch, *, device, runpod_key):
 
 def test_doctor_does_not_fail_over_a_pod_side_engine_on_a_non_cuda_box(monkeypatch):
     """qwen missing on a Mac is CORRECT: only s4 runs on the pod, which installs
-    it from runpod.engine_setup. Failing for it ended every local run in
+    it from remote.engine_setup. Failing for it ended every local run in
     "doctor: fix items above" over a thing nobody should fix — and a check that
     reports non-problems is one people stop reading."""
-    rc, out = _doctor_lines(monkeypatch, device="mps", runpod_key=True)
+    rc, out = _doctor_lines(monkeypatch, device="mps", remote_key=True)
     assert "[!!] python: qwen_tts" not in out
     assert "not installed locally" in out
 
@@ -463,13 +466,13 @@ def test_doctor_still_fails_when_there_is_nowhere_to_synthesize(monkeypatch):
     """No CUDA and no remote configured means synthesis cannot happen anywhere.
     That is a real fault and must stay loud — otherwise this fix has just
     replaced a false alarm with a silent one."""
-    rc, out = _doctor_lines(monkeypatch, device="mps", runpod_key=False)
+    rc, out = _doctor_lines(monkeypatch, device="mps", remote_key=False)
     assert "[!!] python: qwen_tts" in out and rc != 0
 
 
 def test_doctor_still_fails_on_a_cuda_box(monkeypatch):
     """On a GPU machine the engine really is required."""
-    rc, out = _doctor_lines(monkeypatch, device="cuda", runpod_key=True)
+    rc, out = _doctor_lines(monkeypatch, device="cuda", remote_key=True)
     assert "[!!] python: qwen_tts" in out and rc != 0
 
 
@@ -486,11 +489,11 @@ def test_doctor_warns_without_failing_when_pedalboard_is_missing(monkeypatch):
         return real_import(name, *a, **k)
 
     monkeypatch.setattr(builtins, "__import__", fake_import)
-    rc_missing, out = _doctor_lines(monkeypatch, device="mps", runpod_key=True)
+    rc_missing, out = _doctor_lines(monkeypatch, device="mps", remote_key=True)
     assert "[w ] python: pedalboard missing" in out
     assert "uv sync --extra master" in out
     monkeypatch.setattr(builtins, "__import__", real_import)
-    rc_present, _ = _doctor_lines(monkeypatch, device="mps", runpod_key=True)
+    rc_present, _ = _doctor_lines(monkeypatch, device="mps", remote_key=True)
     assert rc_missing == rc_present
 
 
@@ -506,6 +509,27 @@ def test_doctor_warns_when_ffmpeg_lacks_rubberband(monkeypatch):
     real_run = subprocess.run
     monkeypatch.setattr(dub.subprocess, "run", lambda cmd, **k: _P()
                         if cmd[:2] == ["ffmpeg", "-hide_banner"] else real_run(cmd, **k))
-    _, out = _doctor_lines(monkeypatch, device="mps", runpod_key=True)
+    _, out = _doctor_lines(monkeypatch, device="mps", remote_key=True)
     assert "[w ] ffmpeg: no rubberband filter" in out
     assert "falls back to atempo" in out
+
+
+def test_doctor_fails_on_an_untracked_remote_instance(monkeypatch):
+    """Kill layer L4: Vast has no server-side self-destruct, so an instance
+    nobody tracks bills until someone looks. doctor is where people look."""
+    from dubadabidu.infra.remote import diagnostics
+    rc, out = _doctor_lines(monkeypatch, device="mps", remote_key=True)
+    assert "[OK] remote: no untracked instances" in out
+    monkeypatch.setattr(diagnostics, "leaks", lambda cfg: ["31337"])
+    import io
+    import contextlib
+    import yaml
+    from dubadabidu.cli import health
+    from dubadabidu.core.logic import deep_merge
+    from dubadabidu.core.config.schema import validate
+    cfg = deep_merge(yaml.safe_load((ROOT / "config.yaml").read_text()),
+                     yaml.safe_load(config("config.gpu.yaml").read_text()))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        assert health.doctor(validate(cfg)) != 0
+    assert "['31337'] billing and untracked" in buf.getvalue()

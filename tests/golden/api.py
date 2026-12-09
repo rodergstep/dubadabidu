@@ -11,13 +11,12 @@ from __future__ import annotations
 import argparse
 from collections.abc import Mapping
 from pathlib import Path
-from unittest import mock
 
 from dubadabidu import cli as dub
 from dubadabidu.cli import remote
 from dubadabidu.core import manifest
-from dubadabidu.core.config.schema import Runpod
-from dubadabidu.infra.remote import bootstrap, runpod, transport
+from dubadabidu.core.config.schema import Remote
+from dubadabidu.infra.remote import bootstrap, vast
 from dubadabidu.stages import s3_translate
 from dubadabidu.core.logic import deep_merge
 from dubadabidu.lab.bakeoff import variant_key
@@ -31,7 +30,8 @@ resolve_engine = manifest.resolve_engine
 resolve_qwen_model = manifest.resolve_qwen_model
 apt_setup = bootstrap.apt_setup
 engine_install_cmd = bootstrap.engine_install_cmd
-pod_payload = runpod.pod_payload
+create_body = vast.create_body
+offer_query = vast.offer_query
 terms_block = s3_translate.terms_block
 cli_main = dub.main
 
@@ -54,10 +54,10 @@ def glossary_block(src: str, lang: str) -> str:
     return s3_translate._glossary(src, lang)
 
 
-def runpod_settings(block: Mapping[str, object]) -> Runpod:
-    """The typed runpod block the remote commands read (schema defaults under
+def remote_settings(block: Mapping[str, object]) -> Remote:
+    """The typed remote block the remote commands read (schema defaults under
     the given keys)."""
-    return Runpod.model_validate(dict(block))
+    return Remote.model_validate(dict(block))
 
 
 def remote_setup(remote_dir: str) -> str:
@@ -68,11 +68,9 @@ def remote_tasks() -> Mapping[str, str]:
     return bootstrap.REMOTE_TASK
 
 
-def watchdog_command(rp: Runpod, seconds: float) -> str:
-    """The shell command arm_pod_watchdog sends to the pod."""
-    with mock.patch.object(transport, "ssh_exec", return_value=0) as ssh:
-        runpod.arm_pod_watchdog(rp, "203.0.113.7", 22022, seconds)
-    return str(ssh.call_args.args[3])
+def watchdog_command(seconds: float) -> str:
+    """The shell command that (re-)arms the on-box self-destruct."""
+    return vast.watchdog_command(seconds)
 
 
 def stage_order() -> list[str]:

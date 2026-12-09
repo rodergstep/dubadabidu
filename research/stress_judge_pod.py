@@ -26,9 +26,9 @@ import time
 from pathlib import Path
 
 from dubadabidu.core.config.loader import load as load_config
-from dubadabidu.core.config.schema import Runpod, derive
+from dubadabidu.core.config.schema import Remote, derive
 from dubadabidu.infra.remote import provider, state, transport
-from dubadabidu.infra.remote.orchestrator import _deadline, provision
+from dubadabidu.infra.remote.orchestrator import _arm, _deadline, provision
 from research.stress_judge import _load_env
 
 log = logging.getLogger("dubadabidu.stress_judge_pod")
@@ -38,11 +38,9 @@ ARMS: list[tuple[str, str, list[str], bool]] = [
     ("instruct", "Qwen/Qwen3-Omni-30B-A3B-Instruct", [], True),
     ("thinking", "Qwen/Qwen3-Omni-30B-A3B-Thinking", ["--reasoning-parser", "qwen3"], False),
 ]
-# 80-96 GB cards, cheapest first (SECURE catalog prices 2026-12-09)
-GPUS = ["NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
-        "NVIDIA A100 80GB PCIe", "NVIDIA A100-SXM4-80GB",
-        "NVIDIA RTX PRO 6000 Blackwell Server Edition",
-        "NVIDIA RTX PRO 6000 Blackwell Workstation Edition"]
+# 80 GB cards; the owner's $0.70/h ceiling applies (remote.max_price_per_hr),
+# so this rents only when such a card is offered under it.
+MIN_GPU_RAM_GB = 80
 PORT = 8901
 RD = "/root/sj"
 PY = "/root/vv/bin/python"
@@ -89,35 +87,35 @@ def _status_cmd(pidfile: str = PIDFILE) -> str:
             f"(kill -0 $(cat {pidfile} 2>/dev/null) 2>/dev/null && echo WAIT || echo DEAD)")
 
 
-def _wait_ready(rp: Runpod, host: str, port: int, until: float) -> bool:
+def _wait_ready(rmt: Remote, host: str, port: int, until: float) -> bool:
     while time.time() < until:
-        out = transport.ssh_capture(rp, host, port, _status_cmd())
+        out = transport.ssh_capture(rmt, host, port, _status_cmd())
         if "READY" in out:
             return True
         if "DEAD" in out:
-            print(transport.ssh_capture(rp, host, port, f"tail -40 {SERVE_LOG}"))
+            print(transport.ssh_capture(rmt, host, port, f"tail -40 {SERVE_LOG}"))
             return False
         time.sleep(20)
     return False
 
 
-def _run_arm(rp: Runpod, host: str, port: int, label: str, model: str,
+def _run_arm(rmt: Remote, host: str, port: int, label: str, model: str,
              extra: list[str], json_mode: bool, until: float) -> int:
     print(f"\n=== arm {label}: {model}", flush=True)
     if label != ARMS[0][0]:
         while time.time() < until and "yes" not in transport.ssh_capture(
-                rp, host, port, "test -f /root/dlB.done && echo yes || echo no"):
+                rmt, host, port, "test -f /root/dlB.done && echo yes || echo no"):
             time.sleep(20)
-    transport.ssh_exec(rp, host, port, _serve_cmd(model, extra), timeout=60)
-    if not _wait_ready(rp, host, port, until):
+    transport.ssh_exec(rmt, host, port, _serve_cmd(model, extra), timeout=60)
+    if not _wait_ready(rmt, host, port, until):
         if extra:                                   # e.g. an unknown reasoning parser
             print(f"arm {label}: retrying without {extra}", flush=True)
-            transport.ssh_exec(rp, host, port, _serve_cmd(model, []), timeout=60)
-            if not _wait_ready(rp, host, port, until):
+            transport.ssh_exec(rmt, host, port, _serve_cmd(model, []), timeout=60)
+            if not _wait_ready(rmt, host, port, until):
                 return 1
         else:
             return 1
-    ssh = transport._ssh_base(rp, host, port)
+    ssh = transport._ssh_base(rmt, host, port)
     tunnel = subprocess.Popen(ssh[:-1] + ["-N", "-L", f"{PORT}:127.0.0.1:{PORT}", ssh[-1]])
     try:
         time.sleep(5)
@@ -140,13 +138,14 @@ def main() -> int:
     ap.add_argument("--hold-min", type=float, default=15.0,
                     help="if an arm fails, keep the pod this long for a fix + --attach")
     a = ap.parse_args()
-    _load_env()               # RUNPOD_API_KEY; the CLI's .env contract
+    _load_env()               # VAST_API_KEY; the CLI's .env contract
 
     root = Path(".")
     cfg = load_config(root, root / "config.yaml", ["config.gpu.yaml"])
-    rp = derive(cfg.runpod, name="dubadabidu-stress-judge", gpu_type_ids=GPUS,
-                container_disk_gb=200, assumed_price_per_hr=2.79, max_runtime_hours=2.0)
-    deadline = _deadline(rp, a.budget)
+    rmt = derive(cfg.remote, name="dubadabidu-stress-judge", disk_gb=200,
+                 max_runtime_hours=2.0,
+                 vast=derive(cfg.remote.vast, min_gpu_ram_gb=MIN_GPU_RAM_GB))
+    deadline = _deadline(rmt, a.budget)
 
     texts = LOCAL_CACHE / "control_texts.json"
     LOCAL_CACHE.mkdir(parents=True, exist_ok=True)
@@ -155,24 +154,25 @@ def main() -> int:
 
     if a.attach:
         pid = a.attach
-        target = provider.active().ssh_target(provider.active().get(pid))
+        p = provider.active(rmt.provider)
+        target = p.ssh_target(p.get(pid))
         if not target:
-            raise SystemExit(f"pod {pid} has no SSH target (gone?)")
+            raise SystemExit(f"instance {pid} has no SSH target (gone?)")
         host, port = target
     else:
-        pid, host, port = provision(rp, deadline)
+        pid, host, port = provision(rmt, deadline)
     t0 = time.time()
     results: dict[str, int] = {}
     hold = False
     try:
-        provider.active().arm_watchdog(rp, host, port, deadline - time.time())
-        if "yes" in transport.ssh_capture(rp, host, port,
+        _arm(rmt, host, port, deadline)
+        if "yes" in transport.ssh_capture(rmt, host, port,
                                           "test -f /root/setup.done && echo yes || echo no"):
             print("setup already done on this pod", flush=True)
         else:
-            _setup(rp, host, port, texts, deadline)
+            _setup(rmt, host, port, texts, deadline)
         for label, model, extra, json_mode in ARMS:
-            results[label] = _run_arm(rp, host, port, label, model, extra, json_mode, deadline)
+            results[label] = _run_arm(rmt, host, port, label, model, extra, json_mode, deadline)
         hold = any(results.values())
     except Exception as e:
         print(f"FAILED: {type(e).__name__}: {e}", flush=True)
@@ -182,25 +182,26 @@ def main() -> int:
             print(f"HOLD: pod {pid} kept {a.hold_min:.0f} min; fix, then kill this process "
                   f"(kill -9) and rerun with --attach {pid}", flush=True)
             time.sleep(a.hold_min * 60)
-        ok = state.terminate_pod(pid)
-        state._clear_state() if ok else None
-        print(f"\npod {pid} terminated={ok}; {(time.time() - t0) / 60:.1f} min this session",
+        ok = state.terminate(pid, rmt.provider)
+        if ok and state.tracked_id() == pid:
+            state._clear_state()
+        print(f"\ninstance {pid} destroyed={ok}; {(time.time() - t0) / 60:.1f} min this session",
               flush=True)
     print(json.dumps({"arms": results}))
     return 0 if ok else 2
 
 
-def _setup(rp: Runpod, host: str, port: int, texts: Path, deadline: float) -> None:
-    transport.ssh_exec(rp, host, port, f"mkdir -p {RD}", timeout=60)
-    transport.rsync(rp, port, "research/silero_batch.py", f"root@{host}:{RD}/")
-    transport.rsync(rp, port, str(texts), f"root@{host}:{RD}/control_texts.json")
+def _setup(rmt: Remote, host: str, port: int, texts: Path, deadline: float) -> None:
+    transport.ssh_exec(rmt, host, port, f"mkdir -p {RD}", timeout=60)
+    transport.rsync(rmt, port, "research/silero_batch.py", f"root@{host}:{RD}/")
+    transport.rsync(rmt, port, str(texts), f"root@{host}:{RD}/control_texts.json")
     setup = LOCAL_CACHE / "setup.sh"
     setup.write_text(SETUP, encoding="utf-8")
-    transport.rsync(rp, port, str(setup), f"root@{host}:{RD}/setup.sh")
-    if transport.ssh_exec(rp, host, port, f"bash {RD}/setup.sh",
+    transport.rsync(rmt, port, str(setup), f"root@{host}:{RD}/setup.sh")
+    if transport.ssh_exec(rmt, host, port, f"bash {RD}/setup.sh",
                           timeout=int(deadline - time.time())) != 0:
         raise RuntimeError("pod setup failed")
-    transport.rsync(rp, port, f"root@{host}:{RD}/silero/", str(LOCAL_CACHE / "silero") + "/",
+    transport.rsync(rmt, port, f"root@{host}:{RD}/silero/", str(LOCAL_CACHE / "silero") + "/",
                     check=False)
 
 

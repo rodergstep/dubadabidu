@@ -5,12 +5,13 @@ from __future__ import annotations
 from types import ModuleType
 
 from dubadabidu.infra.remote import (bootstrap, diagnostics, orchestrator,
-                                     runpod, state, transport)
+                                     reaper, state, transport, vast)
 
 remote_run = orchestrator.remote_run
 
 
 def time_users() -> list[ModuleType]:
     """Every infra module that reads the clock through its own `time` name."""
-    return [m for m in (bootstrap, diagnostics, orchestrator, runpod, state, transport)
+    return [m for m in (bootstrap, diagnostics, orchestrator, reaper, state,
+                      transport, vast)
             if hasattr(m, "time")]

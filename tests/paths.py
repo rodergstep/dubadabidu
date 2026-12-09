@@ -33,6 +33,6 @@ def ledger_file(root: Path, name: str) -> Path:
 
 def remote_source() -> str:
     """The text of the whole remote-infrastructure package (it used to be one
-    module, runpod_infra.py), for tests that check what the code says."""
+    module, orchestrator.py), for tests that check what the code says."""
     pkg = SRC / "infra" / "remote"
     return "\n".join(p.read_text(encoding="utf-8") for p in sorted(pkg.glob("*.py")))

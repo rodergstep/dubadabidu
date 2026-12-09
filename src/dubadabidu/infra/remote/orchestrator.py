@@ -1,31 +1,30 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""M2 — RunPod lifecycle automation (docs/AUTOPILOT.md infra agent).
+"""M2 — remote GPU lifecycle (docs/AUTOPILOT.md infra agent).
 
-Provision a spot GPU pod -> rsync the project up -> run a task remotely ->
-rsync results back -> ALWAYS terminate. The pod is cattle; all state returns to
-this repo. Uses the REST v2 API (api.runpod.io/v2, Bearer auth).
+Rent a GPU instance -> rsync the project up -> run a task remotely -> rsync
+results back -> ALWAYS destroy. The instance is cattle; all state returns to
+this repo. The provider (Vast.ai) is behind provider.Provider.
 
-SAFETY — layered so no single failure leaks a billing pod:
-  1. The pod id is persisted to work/.runpod_active.json the instant it is
-     created, BEFORE anything else — the state file, not a return value, is the
-     source of truth for what must be killed.
-  2. remote_run() terminates in a finally block on every exit path; provision()
-     self-terminates on any exception. Both go through terminate_pod(), which
-     RETRIES the DELETE and VERIFIES the pod left RUNNING.
-  3. The state file is cleared ONLY when termination is confirmed — a failed
-     terminate keeps the id so the next `remote` call / `remote kill` retries.
-  4. Every `remote` invocation first sweeps the state file (orphan from a prior
-     run). `remote status` lists all account pods as an authoritative check.
-  5. INDEPENDENT backstop: a pod-side self-destruct watchdog (arm_pod_watchdog)
-     removes the pod after the deadline even if THIS process dies — the one gap
-     the client-side design cannot cover.
-  6. A wall-clock DEADLINE (budget/$per-hr, capped by max_runtime_hours) bounds
-     the run; the remote command is also wrapped in `timeout`.
-  - RUNPOD_API_KEY is read from env/.env; NEVER sent to the pod (rsync excludes
-    .env) and never logged. Only the low-privilege TRANSLATE_API_KEY reaches it.
-
-Note: RunPod's REST create has no native pod-TTL field (per its OpenAPI schema),
-so the watchdog (5) is the server-independent auto-kill.
+SAFETY — four kill layers, because Vast has no server-side self-destruct:
+  L1 client-side destroy. The instance id is persisted to the state file the
+     instant it exists, BEFORE anything else — the state file, not a return
+     value, is the source of truth for what must be killed. remote_run()
+     destroys in a finally block on every path; provision() destroys on any
+     exception. Both go through state.terminate(), which RETRIES and VERIFIES
+     the instance is gone. The state file is cleared ONLY on confirmation,
+     and every `remote` command first sweeps it.
+  L2 a detached local reaper (reaper.py) destroys the instance at the
+     deadline even if THIS process is killed.
+  L3 the instance deletes itself at the deadline with its own per-instance
+     key (vast.watchdog_command), armed by onstart before SSH exists and
+     re-armed over SSH on every deadline change.
+  L4 `remote status` (and doctor) list every instance on the account and
+     fail on one the state file does not track.
+  A wall-clock DEADLINE (budget / $ per hour, capped by max_runtime_hours)
+  bounds the run; the remote command is also wrapped in `timeout`.
+  - VAST_API_KEY is read from env/.env; NEVER sent to the instance (rsync
+    excludes .env) and never logged. Only the low-privilege TRANSLATE_API_KEY
+    reaches it, exported inline over SSH at task time.
 """
 from __future__ import annotations
 import json
@@ -36,155 +35,156 @@ import time
 from pathlib import Path
 
 from dubadabidu.core import manifest as M
-from dubadabidu.core.config.schema import Config, Runpod, derive
+from dubadabidu.core.config.schema import Config, Remote
 from dubadabidu.infra.remote import bootstrap
 from dubadabidu.infra.remote import provider
+from dubadabidu.infra.remote import reaper
 from dubadabidu.infra.remote import state
 from dubadabidu.infra.remote import transport
 
-log = logging.getLogger("dubadabidu.runpod")
+log = logging.getLogger("dubadabidu.remote")
 
-# Constants, not config: both were read as runpod.<key> with a default, but
-# the schema never declared them, so no config could ever have set them.
-PROVISION_ATTEMPTS = 3       # gpu types tried after a proxy-only host
+# Constants, not config.
+PROVISION_ATTEMPTS = 3       # hosts tried after a proxy-only one
 DIRECT_SSH_WAIT_S = 150.0    # RUNNING with no direct ssh this long => proxy-only
 
 
-# Filled by provision() with the pod's REAL price and shape, read by remote_run
-# when it writes the run ledger. A module global rather than a return value so
-# the ledger could be added without changing provision()'s signature — the
-# safety-critical path stays untouched.
-_LAST_POD: dict = {}
+# Filled by provision() with the instance's REAL price and shape, read by
+# remote_run when it writes the run ledger. A module global rather than a
+# return value so the safety-critical provision() signature stays small.
+_LAST_RUN: dict[str, object] = {}
 
 
 # ---------------- provisioning + orchestration ----------------
 
-def _deadline(rp: Runpod, budget_usd: float) -> float:
-    hours = min(budget_usd / max(rp.assumed_price_per_hr, 0.01),
-                rp.max_runtime_hours)
+def _deadline(rmt: Remote, budget_usd: float) -> float:
+    """Provisional deadline, at the most any accepted offer can cost. It is
+    tightened to the real price once the instance exists (remote_run)."""
+    hours = min(budget_usd / max(float(rmt.max_price_per_hr), 0.01),
+                rmt.max_runtime_hours)
     return time.time() + hours * 3600
 
 
-def _provision_once(rp: Runpod, deadline: float) -> tuple[str, str, int, str]:
-    """One create + wait. Returns (pod_id, host, port, gpu_id). Terminates the
-    pod (via the state file) on ANY failure, so nothing can leak."""
-    pod = provider.active().create(rp)
-    pid = pod.get("id") or pod.get("podId")
-    if not pid:
-        raise RuntimeError(f"no pod id in create response: {str(pod)[:200]}")
-    gpu_id = str((pod.get("gpu") or {}).get("id") or "")
-    state._save_state({"pod_id": pid, "created_at": time.time()})
-    log.info("pod %s created (%s); waiting for RUNNING + SSH ...", pid, gpu_id)
+def bandwidth_usd_est(rmt: Remote, created: provider.Created) -> float:
+    """What a fresh bootstrap is expected to spend on bandwidth: Vast bills
+    $/GB both ways, and the bootstrap pulls ~est_download_gb."""
+    v = rmt.vast
+    return round(float(v.est_download_gb) * created.inet_down_per_gb
+                 + float(v.est_upload_gb) * created.inet_up_per_gb, 4)
+
+
+def _arm(rmt: Remote, host: str, port: int, deadline: float,
+         **extra: object) -> None:
+    """Move every kill layer to `deadline`: the state file (which the local
+    reaper re-reads), the reaper itself, and the on-box watchdog."""
+    state.set_deadline(deadline, **extra)
+    reaper.ensure()
+    provider.active(rmt.provider).arm_watchdog(rmt, host, port,
+                                               deadline - time.time())
+
+
+def _provision_once(rmt: Remote, deadline: float,
+                    avoid: frozenset[str]) -> tuple[str, str, int, provider.Created]:
+    """One create + wait. Returns (instance_id, host, port, created).
+    Destroys the instance (via the state file) on ANY failure."""
+    p = provider.active(rmt.provider)
+    created = p.create(rmt, avoid, deadline - time.time())
+    iid = created.id
+    state.track(iid, p.name, deadline)
+    reaper.ensure()
+    log.info("instance %s created (%s, $%.3f/h); waiting for RUNNING + SSH ...",
+             iid, created.gpu, created.price_per_hr)
     try:
-        end = min(deadline, time.time() + rp.provision_timeout_s)
-        direct_wait = DIRECT_SSH_WAIT_S
+        p.authorize_ssh(rmt, iid)
+        end = min(deadline, time.time() + rmt.provision_timeout_s)
         running_since: float | None = None
         target = None
         while time.time() < end:
-            p = provider.active().get(pid)
-            status = provider.active().status(p)
-            target = provider.active().ssh_target(p)
+            inst = p.get(iid)
+            status = p.status(inst)
+            target = p.ssh_target(inst)
             if target:
                 break
-            if status in ("EXITED", "TERMINATED", "FAILED", "ERROR"):
-                raise RuntimeError(f"pod entered {status} before SSH came up")
-            # REST v2 has no way to REQUIRE a public IP (v1's supportPublicIp
-            # was removed). Some hosts never assign one: the pod sits RUNNING
-            # with only the ssh.runpod.io proxy, which cannot carry rsync.
-            # Measured 2026-11-19: 7 min RUNNING, no mapping. Give up early.
-            # BUT v2 says RUNNING from the first second, while the image is
-            # still pulling: `runtime` stays null until the container starts,
-            # and ssh.direct arrives WITH it (measured 2026-11-24: 182 s on an
-            # L4). Clocking from status alone condemned 5 healthy pods in one
-            # afternoon as "proxy-only". Start the clock at container start.
-            if status == "RUNNING" and provider.active().container_started(p):
+            if status in (provider.EXITED, provider.FAILED, provider.GONE):
+                raise RuntimeError(f"instance entered {status} before SSH came up")
+            # The image pull happens inside STARTING, so the proxy-only clock
+            # starts only once the container is up: a host that runs the
+            # container but maps no public port 22 will never get one.
+            if status == provider.RUNNING and p.container_started(inst):
                 running_since = running_since or time.time()
-                if time.time() - running_since > direct_wait:
+                if time.time() - running_since > DIRECT_SSH_WAIT_S:
                     raise provider.NoDirectSsh(
-                        f"pod {pid} ({gpu_id}) RUNNING {direct_wait:.0f}s with "
-                        f"no public SSH mapping (proxy-only host)")
+                        f"instance {iid} ({created.gpu}) RUNNING "
+                        f"{DIRECT_SSH_WAIT_S:.0f}s with no public SSH mapping",
+                        pool=created.pool)
             time.sleep(10)
         if not target:
-            raise RuntimeError("pod did not expose SSH within provision_timeout_s")
+            raise RuntimeError("instance did not expose SSH within provision_timeout_s")
         host, port = target
-        if not transport.wait_ssh(rp, host, port, min(deadline, time.time() + 240)):
+        if not transport.wait_ssh(rmt, host, port, min(deadline, time.time() + 240)):
             raise RuntimeError("SSH never became reachable")
     except BaseException:
-        state._terminate_tracked()   # crash-safe: reads pid from state, not a local var
+        state._terminate_tracked()   # crash-safe: reads the id from state, not a local var
         raise
-    return pid, host, port, gpu_id
+    return iid, host, port, created
 
 
-def provision(rp: Runpod, deadline: float) -> tuple[str, str, int]:
-    """Create a pod and wait for SSH. Returns (pod_id, host, port).
+def provision(rmt: Remote, deadline: float) -> tuple[str, str, int]:
+    """Rent an instance and wait for SSH. Returns (instance_id, host, port).
 
-    A proxy-only host is retried on the NEXT gpu type (a different host pool),
-    up to PROVISION_ATTEMPTS; every failed attempt's pod is terminated
-    before the next is created."""
-    attempts = PROVISION_ATTEMPTS
-    ids = rp.gpu_type_ids
-    ids = [ids] if isinstance(ids, str) else list(ids)
-    for attempt in range(1, attempts + 1):
+    A proxy-only host is avoided on the next attempt, up to
+    PROVISION_ATTEMPTS; every failed attempt's instance is destroyed before
+    the next is created."""
+    avoid: set[str] = set()
+    for attempt in range(1, PROVISION_ATTEMPTS + 1):
         try:
-            pid, host, port, used = _provision_once(derive(rp, gpu_type_ids=ids),
-                                                    deadline)
+            iid, host, port, created = _provision_once(rmt, deadline,
+                                                       frozenset(avoid))
             break
         except provider.NoDirectSsh as e:
-            if attempt == attempts or time.time() >= deadline:
+            if attempt == PROVISION_ATTEMPTS or time.time() >= deadline:
                 raise
-            # rotate past the type that landed on a proxy-only host
-            if used_type := next((i for i in ids if f"({i})" in str(e)), None):
-                ids = ids[ids.index(used_type) + 1:] + ids[:ids.index(used_type) + 1]
-            else:
-                ids = ids[1:] + ids[:1]
-            log.warning("%s — retrying (%d/%d) starting from %s",
-                        e, attempt + 1, attempts, ids[0])
-    # WHAT ARE WE PAYING? Nothing recorded this before, so the only way to know
-    # was the RunPod dashboard — which is how every run silently landing on a
-    # 4090 (7% GPU / 7% CPU / 17% RAM at top rate) went unnoticed for a week
-    # while gpuTypePriority was hardcoded to "availability" and the
-    # cheapest-first ordering did nothing.
-    # Flagged on PRICE, not on the GPU name: REST v1's GET /pods/{id} returns an
-    # EMPTY `machine` object and no gpuTypeId anywhere (checked 2026-08-01), so
-    # the card's identity is simply not retrievable. Price is the better signal
-    # regardless — it is what the budget is spent in, and vcpu/RAM size with the
-    # GPU tier, so an oversized instance shows up here too.
+            avoid.add(e.pool)
+            log.warning("%s — retrying (%d/%d) on another host",
+                        e, attempt + 1, PROVISION_ATTEMPTS)
+    # WHAT ARE WE PAYING? Logged and stamped for the ledger: the card, the
+    # hourly rate (GPU + disk), what keeps billing after a stop (disk) and
+    # the expected bandwidth bill. A week once went unnoticed on a 4090 at
+    # 7% utilisation because none of this was visible.
+    bw = bandwidth_usd_est(rmt, created)
+    p = provider.active(rmt.provider)
+    _LAST_RUN.update({"provider": p.name, "instance_id": iid, "gpu": created.gpu,
+                      "price_per_hr": created.price_per_hr,
+                      "storage_per_hr": round(created.storage_per_hr, 5),
+                      "inet_down_per_gb": created.inet_down_per_gb,
+                      "inet_up_per_gb": created.inet_up_per_gb,
+                      "bandwidth_usd_est": bw})
     try:
-        info = provider.active().get(pid)
-        price = provider.active().price(info)
-        budgeted = float(rp.assumed_price_per_hr or 0)
-        over = (price is not None and budgeted and float(price) > budgeted)
-        log.info("pod %s SSH ready at %s:%d — $%s/h, %s vCPU, %s GB RAM%s",
-                 pid, host, port, price, provider.active().vcpu(info),
-                 provider.active().ram_gb(info),
-                 f"  [OVER the budgeted ${budgeted}/h]" if over else "")
-        # Stash the ACTUAL price/shape for the run ledger. This is the only
-        # place the real rate is known — the API reports costPerHr per pod, and
-        # rp.assumed_price_per_hr is deliberately the worst case (0.7), so
-        # costing a run from config would overstate it ~2.5x. See runlog.py.
-        _LAST_POD.update({"pod_id": pid, "price_per_hr": price,
-                          "vcpu": provider.active().vcpu(info),
-                          "ram_gb": provider.active().ram_gb(info)})
-    except Exception as e:      # never fail a run over a log line
-        log.info("pod %s SSH ready at %s:%d (price unknown: %s)",
-                 pid, host, port, e)
-    return pid, host, port
+        info = p.get(iid)
+        _LAST_RUN.update({"vcpu": p.vcpu(info), "ram_gb": p.ram_gb(info)})
+    except provider.ProviderError as e:      # never fail a run over a log line
+        log.info("instance shape unknown: %s", e)
+    log.info("instance %s SSH ready at %s:%d — %s at $%.3f/h (incl. disk; "
+             "$%.4f/h disk keeps billing until destroyed) + ~$%.2f bandwidth, "
+             "%s vCPU, %s GB RAM", iid, host, port, created.gpu,
+             created.price_per_hr, created.storage_per_hr, bw,
+             _LAST_RUN.get("vcpu"), _LAST_RUN.get("ram_gb"))
+    return iid, host, port
 
 
-def _install_engines(rp: Runpod, host: str, port: int, remote: str,
+def _install_engines(rmt: Remote, host: str, port: int, remote: str,
                      needed: list[str], fail_note: str) -> None:
     """Run each engine's engine_setup snippet on the pod, in the main venv.
     edge has no snippet and is skipped. A failure is non-fatal — the caller
     decides what an unavailable engine means (bake-off skips it; a run's s4
     raises)."""
     for eng in needed:
-        snip = rp.engine_setup.get(eng)
+        snip = rmt.engine_setup.get(eng)
         if not snip:
             continue
-        log.info("installing engine on pod: %s (main venv) [%s]",
-                 eng, eng)
-        if transport.ssh_exec(rp, host, port, bootstrap.engine_install_cmd(remote, eng, snip),
-                    timeout=2400) != 0:
+        log.info("installing engine on the instance: %s", eng)
+        if transport.ssh_exec(rmt, host, port, bootstrap.engine_install_cmd(remote, eng, snip),
+                              timeout=2400) != 0:
             log.warning("engine %s setup failed — %s", eng, fail_note)
 
 
@@ -203,8 +203,8 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
     pod. An experiment overlay therefore ran as a plain re-run of the base
     config — measured 2026-08-01, ~10 min of pod time spent re-sweeping
     references while believing an ICL test was running."""
-    rp = cfg.runpod
-    budget = float(budget_usd if budget_usd is not None else rp.budget_usd)
+    rmt = cfg.remote
+    budget = float(budget_usd if budget_usd is not None else rmt.budget_usd)
     # config.gpu.yaml is already in REMOTE_TASK; forward only the extras, in
     # the caller's order, so "later overlay wins" holds on the pod as locally.
     extra_overlays = [o for o in (overlays or [])
@@ -212,15 +212,15 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
     # NOTE: the orphan sweep must run AFTER the reuse decision. sweep_orphans()
     # terminates whatever the state file tracks, which is exactly the pod a
     # previous --keep-alive run deliberately left up — so sweeping first made
-    # --reuse impossible: it killed the pod ~30 lines before _live_pod() looked
+    # --reuse impossible: it killed the instance ~30 lines before _live_instance() looked
     # for it (measured 2026-07-30, destroying a validated indextts install).
     # Without --reuse the behaviour is unchanged: sweep before anything starts.
-    held = None if reuse else state._held_pod()
+    held = None if reuse else state._held_instance()
     if held:
         # a failed run left this pod up for exactly this: retry on it.
-        # _live_pod() still proves it is RUNNING + reachable, else a fresh
-        # pod is provisioned (and the held one is swept below).
-        log.info("pod %s is held from a failed run — reusing it (hotfix)", held)
+        # _live_instance() still proves it is RUNNING + reachable, else a
+        # fresh instance is provisioned (and the held one is swept below).
+        log.info("instance %s is held from a failed run — reusing it (hotfix)", held)
         reuse = True
     if not reuse:
         state.sweep_orphans()
@@ -249,7 +249,7 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
             raise SystemExit(f"{v}: work/{Path(v).stem}/vocals.wav missing — "
                              f"run s1 locally first.")
     # FAIL BEFORE PROVISIONING IF THE POD COULD NOT POSSIBLY DO THE WORK.
-    # runpod.engine_setup lives in config.gpu.yaml, and the overlay stack is
+    # remote.engine_setup lives in config.gpu.yaml, and the overlay stack is
     # asymmetric: REMOTE_TASK hardcodes `--overlay config.gpu.yaml` for the POD
     # command, so the pod always gets it — but the LOCAL cfg only has it if the
     # caller passed it too, and that half is what supplies engine_setup for the
@@ -265,9 +265,9 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
     # after the bootstrap.
     _needed_pre = bootstrap.engines_for_task(cfg, task, langs)
     _no_snippet = [e for e in _needed_pre
-                   if e != "edge" and not (rp.engine_setup or {}).get(e)]
+                   if e != "edge" and not (rmt.engine_setup or {}).get(e)]
     if _no_snippet:
-        msg = (f"runpod.engine_setup has no install command for "
+        msg = (f"remote.engine_setup has no install command for "
                f"{_no_snippet} — the pod cannot install {'them' if len(_no_snippet) > 1 else 'it'}, "
                f"so this run would provision, bootstrap and measure nothing.\n"
                f"Almost always the cause is a missing LOCAL overlay: pass\n"
@@ -280,10 +280,8 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
         else:
             raise SystemExit(msg)
 
-    deadline = _deadline(rp, budget)
-    # with a persistent volume, put the project (incl .venv) on it so deps survive
-    remote = ("/workspace/dubadabidu" if rp.network_volume_id
-              else rp.remote_dir)
+    deadline = _deadline(rmt, budget)
+    remote = rmt.remote_dir
     hours = (deadline - time.time()) / 3600
     log.info("budget $%.2f -> auto-terminate in %.1f h", budget, hours)
 
@@ -292,14 +290,14 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
     needed = bootstrap.engines_for_task(cfg, task, langs)
 
     _t0 = time.time()
-    _LAST_POD.clear()          # this run's pod, not the previous one's
+    _LAST_RUN.clear()          # this run's instance, not the previous one's
     pid = None
     _boot_s = None   # None distinguishes "died before the task" from "0 s"
     rc = None   # bound before the finally can read it: a failure during
                 # provision/bootstrap never reaches the task, and an unbound
                 # local would raise UnboundLocalError inside the cleanup
     try:
-        alive = state._live_pod() if reuse else None
+        alive = state._live_instance() if reuse else None
         if reuse and not alive:
             # nothing reusable: do not leave a tracked-but-dead pod behind
             state.sweep_orphans()
@@ -321,49 +319,47 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
             # billed ~20 min of pod time and landed in runs.jsonl as free.
             # cost_per_video_hour then averages the zeros in. Re-stamp it here.
             try:
-                info = provider.active().get(pid)
-                _LAST_POD.update({"pod_id": pid,
-                                  "price_per_hr": provider.active().price(info),
-                                  "vcpu": provider.active().vcpu(info),
-                                  "ram_gb": provider.active().ram_gb(info),
-                                  "reused": True})
-            except Exception as e:   # never fail a run over a ledger field
-                log.info("reused pod price unknown: %s", e)
+                p = provider.active(rmt.provider)
+                info = p.get(pid)
+                _LAST_RUN.update({"provider": p.name, "instance_id": pid,
+                                  "price_per_hr": p.bill(info).running_per_hr,
+                                  "vcpu": p.vcpu(info), "ram_gb": p.ram_gb(info),
+                                  "bandwidth_usd_est": 0.0, "reused": True})
+            except provider.ProviderError as e:   # never fail a run over a ledger field
+                log.info("reused instance price unknown: %s", e)
             # RE-ARM against THIS run's deadline. The pod is still counting
             # down from the deadline of the run that created it; a course of
             # twenty videos on one pod would otherwise be killed partway
             # through by video 1's timer while this process believed it had
-            # hours left. arm_pod_watchdog kills the old sleeper first.
-            provider.active().arm_watchdog(rp, host, port, deadline - time.time())
+            # hours left. The on-box watchdog kills its old sleeper first.
+            _arm(rmt, host, port, deadline)
         else:
             if reuse:
                 log.info("--reuse: no live pod to attach to; sweeping then "
                          "provisioning")
                 state.sweep_orphans()   # deferred from the top; a stale state-file
-                                  # pod must still never be left billing
-            pid, host, port = provision(rp, deadline)
-            # RE-DERIVE THE DEADLINE FROM WHAT THIS POD ACTUALLY COSTS.
-            # _deadline() divides the budget by runpod.assumed_price_per_hr
-            # (0.25), so --budget only ever meant dollars if the guess was
-            # right. The ledger says it often was not: prices actually paid are
-            # 0.25, 0.26, 0.28 and 0.49. On the 0.49 pod a "$10 cap" bought
-            # nearly twice the dollars it promised, because the cap is on TIME.
-            # The real rate is known the moment the pod is up, so use it — and
-            # only ever to SHORTEN, never to extend past what was asked for.
-            actual = float(_LAST_POD.get("price_per_hr") or 0)
+                                        # instance must still never be left billing
+            pid, host, port = provision(rmt, deadline)
+            # RE-DERIVE THE DEADLINE FROM WHAT THIS INSTANCE ACTUALLY COSTS.
+            # _deadline() divides the budget by the price CAP, so it is the
+            # shortest run --budget could buy. The cap is on TIME, so the real
+            # rate is used the moment the instance exists — and only ever to
+            # SHORTEN, never to extend past what was asked for.
+            # The expected bandwidth bill comes off the budget first: it is
+            # spent whatever the run's length.
+            actual = float(str(_LAST_RUN.get("price_per_hr") or 0))
             if actual > 0:
-                hrs = min(budget / actual, rp.max_runtime_hours)
+                left = max(budget - float(str(_LAST_RUN.get("bandwidth_usd_est") or 0)), 0.0)
+                hrs = min(left / actual, rmt.max_runtime_hours)
                 tighter = time.time() + hrs * 3600
                 if tighter < deadline:
-                    log.warning(
-                        "pod costs $%.2f/h, not the assumed $%.2f — deadline "
-                        "cut from %.1f h to %.1f h so $%.2f stays $%.2f",
-                        actual, rp.assumed_price_per_hr,
-                        (deadline - time.time()) / 3600, hrs, budget, budget)
+                    log.info("instance costs $%.3f/h (cap $%.2f) — deadline set "
+                             "to %.1f h so $%.2f stays $%.2f", actual,
+                             rmt.max_price_per_hr, hrs, budget, budget)
                     deadline = tighter
-            # arm the independent pod-side self-destruct FIRST — before the long
-            # install — so a crash during setup can't leave a billing pod
-            provider.active().arm_watchdog(rp, host, port, deadline - time.time())
+            # move every kill layer to the real deadline FIRST — before the
+            # long install — so a crash during setup can't leave a billing box
+            _arm(rmt, host, port, deadline)
         # 0. base image lacks rsync/ffmpeg — install BEFORE the project sync
         # (rsync-over-ssh needs rsync on the pod). A bake-off never invokes the
         # ffmpeg binary, so it skips ffmpeg and dodges the runtime-upgrade that
@@ -377,7 +373,7 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
         needs_ffmpeg = task != "bakeoff" and not (
             stages and "s4_synthesize" in stages and "s5" not in stages
             and "s6" not in stages and "s7" not in stages)
-        if not alive and transport.ssh_exec(rp, host, port, bootstrap.apt_setup(needs_ffmpeg),
+        if not alive and transport.ssh_exec(rmt, host, port, bootstrap.apt_setup(needs_ffmpeg),
                                   timeout=600) != 0:
             raise RuntimeError("could not install rsync/ffmpeg on the pod after "
                                "retries (see log for the apt error)")
@@ -392,9 +388,9 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
         # of BILLED pod time, and testing engines one at a time multiplies that by
         # the number of runs, so send the code without work/ and then just the
         # three paths (-R keeps their layout).
-        up = f"{rp.ssh_user}@{host}:{remote}/"
+        up = f"{rmt.ssh_user}@{host}:{remote}/"
         if task == "bakeoff":
-            transport.rsync(rp, port, "./", up, extra_excludes=("input", "output", "work"))
+            transport.rsync(rmt, port, "./", up, extra_excludes=("input", "output", "work"))
             wd = M.video_workdir(cfg, video)
             # results_*.json carries the engines measured by EARLIER runs.
             # Without it the pod merges into an empty dict and the sync-back
@@ -414,13 +410,13 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
             bake_paths = [str(wd / n) for n in ("manifest.json", "vocals.wav",
                                                 "qc_ua", "bakeoff")
                           if (wd / n).exists()]
-            transport._rsync_paths(rp, port, bake_paths, up)
+            transport._rsync_paths(rmt, port, bake_paths, up)
         else:
             # code + THESE videos' work dirs only. Sending all of work/ uploaded
             # every other lesson too (2.3 GB for a 339 MB video) and was most
             # of a 22.6 min bootstrap on 2026-11-24.
-            transport.rsync(rp, port, "./", up, extra_excludes=("input", "output", "work"))
-            transport._rsync_paths(rp, port, [str(M.video_workdir(cfg, v))
+            transport.rsync(rmt, port, "./", up, extra_excludes=("input", "output", "work"))
+            transport._rsync_paths(rmt, port, [str(M.video_workdir(cfg, v))
                                     for v in videos], up)
         # 2. install + verify CUDA (fails fast if CUDA is unavailable).
         # SKIPPED on a reused pod that PROVES it is already set up. The
@@ -433,13 +429,13 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
         # certain re-runs setup.
         setup_ok = False
         if alive:
-            setup_ok = transport._verify_ready(rp, host, port, remote, needed)
+            setup_ok = transport._verify_ready(rmt, host, port, remote, needed)
             if setup_ok:
                 log.info("reused pod already provisioned (venv + %s import + "
                          "CUDA all verified) — skipping setup and engine install",
                          "/".join(needed) or "engines")
         if not setup_ok and transport.ssh_exec(
-                rp, host, port, bootstrap.REMOTE_SETUP.format(dir=remote),
+                rmt, host, port, bootstrap.REMOTE_SETUP.format(dir=remote),
                 timeout=1800) != 0:
             raise RuntimeError("remote setup failed: dependency install error "
                                "OR CUDA unavailable (check the log's CUDA: line)")
@@ -449,7 +445,7 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
         # the bake-off marks the engine unavailable, and for a run s4 raises an
         # actionable error for the langs that needed it.
         if not setup_ok:
-            _install_engines(rp, host, port, remote, needed,
+            _install_engines(rmt, host, port, remote, needed,
                              "bake-off will mark it unavailable"
                              if task == "bakeoff"
                              else "s4 will fail for langs routed to it")
@@ -492,20 +488,21 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
         # the ledger instead of from memory.
         _boot_s = round(time.time() - _t0, 1)
         log.info("bootstrap took %.1f min; task starts now", _boot_s / 60)
-        rc = transport.ssh_exec(rp, host, port, full, timeout=secs + 120)
-        if rc != 0:   # spot pods can be reclaimed mid-run — name it clearly
+        rc = transport.ssh_exec(rmt, host, port, full, timeout=secs + 120)
+        if rc != 0:   # a marketplace host can drop mid-run — name it clearly
             try:
-                st = provider.active().status(provider.active().get(pid))
-            except Exception:
+                p = provider.active(rmt.provider)
+                st = p.status(p.get(pid))
+            except provider.ProviderError:
                 st = "UNREACHABLE"
-            if st in ("EXITED", "TERMINATED", "UNREACHABLE", ""):
-                log.warning("task rc=%d and pod is %s — likely SPOT PREEMPTION. "
-                            "Re-run to resume from the content-hash cache (only "
-                            "un-synthesized segments recompute).", rc, st or "gone")
+            if st in (provider.EXITED, provider.FAILED, provider.GONE, "UNREACHABLE"):
+                log.warning("task rc=%d and the instance is %s — the HOST was "
+                            "lost. Re-run to resume from the content-hash cache "
+                            "(only un-synthesized segments recompute).", rc, st)
         # 4. results back — only work/ (dubbed audio, subs, manifest, QC). No
         # output/ from the pod; the mux happens locally next. Always attempt it,
         # even on failure, so partial progress is cached for a resumed run.
-        transport.rsync(rp, port, f"{rp.ssh_user}@{host}:{remote}/work/",
+        transport.rsync(rmt, port, f"{rmt.ssh_user}@{host}:{remote}/work/",
               "./work/", check=False)
         # 5. mux LOCALLY: the source video is here, muxing is a cheap stream-copy.
         # Both run and autopilot skip the mux on the pod (--to s7 / --no-mux).
@@ -544,7 +541,7 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
                 "bootstrap_s": _boot_s,
                 "video_minutes": vid_min, "utterances": segs,
                 "engines": needed,
-                **{k: v for k, v in _LAST_POD.items()},
+                **{k: v for k, v in _LAST_RUN.items()},
             })
         except Exception as e:                               # noqa: BLE001
             log.debug("run ledger skipped (%s)", e)
@@ -555,34 +552,38 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
         # three full bootstraps and three pods. Iterating over SSH costs one.
         #
         # This is the ONLY path that skips the client-side terminate, and it is
-        # still bounded: the pod-side self-destruct watchdog is armed before any
+        # still bounded: the reaper and the on-box watchdog are armed before any
         # install and fires at the deadline even if this process dies, and the
         # state file is deliberately LEFT IN PLACE so `remote kill` (and the
         # sweep at the start of the next remote command) will collect it.
-        hold_min = float(rp.hold_on_failure_min or 0)
+        hold_min = float(rmt.hold_on_failure_min or 0)
         st_hold = None
         if not keep_alive and pid and rc not in (None, 0) and hold_min > 0:
             try:
-                st_hold = provider.active().ssh_target(provider.active().get(pid))
-            except RuntimeError:
+                p = provider.active(rmt.provider)
+                st_hold = p.ssh_target(p.get(pid))
+            except provider.ProviderError:
                 st_hold = None
         if st_hold:
             # the task ran and failed on a working pod: HOLD it for a hotfix.
-            # Bounded by the re-armed pod-side watchdog, so walking away costs
+            # Bounded by the re-armed kill layers, so walking away costs
             # at most hold_on_failure_min of pod time.
             secs = min(hold_min * 60, max(deadline - time.time(), 60))
-            provider.active().arm_watchdog(rp, st_hold[0], st_hold[1], secs)
-            state._save_state({"pod_id": pid, "created_at": time.time(),
-                         "held_for_hotfix": True})
-            log.warning("task FAILED (rc=%s) — pod %s HELD for a hotfix, "
-                        "self-destructs in ~%.0f min (billing meanwhile).",
+            _arm(rmt, st_hold[0], st_hold[1], time.time() + secs,
+                 held_for_hotfix=True)
+            log.warning("task FAILED (rc=%s) — instance %s HELD for a hotfix, "
+                        "destroyed in ~%.0f min (billing meanwhile).",
                         rc, pid, secs / 60)
             log.warning("  fix the code locally, then re-run the SAME command: "
                         "it reuses this pod (rsyncs only changed files, skips "
                         "setup).")
             log.warning("  give up instead:  dubadabidu remote kill")
         elif keep_alive and pid:
-            st = provider.active().ssh_target(provider.active().get(pid)) if pid else None
+            try:
+                p = provider.active(rmt.provider)
+                st = p.ssh_target(p.get(pid))
+            except provider.ProviderError:
+                st = None
             # free this run's engine venv so a --reuse run does not inherit
             # a disk already full of the previous challenger's torch
             # Only reclaim disk when the run SUCCEEDED. On failure the whole
@@ -591,14 +592,14 @@ def remote_run(cfg: Config, video: str | list[str], langs: list[str], task: str,
             # venv was gone before it could be debugged).
             if st and task == "bakeoff" and rc == 0:
                 for eng in (cfg.bakeoff.engines if cfg.bakeoff else []):
-                    transport.free_engine(rp, st[0], st[1], remote, eng)
-            log.warning("keep-alive: pod %s LEFT RUNNING (billing!)", pid)
+                    transport.free_engine(rmt, st[0], st[1], remote, eng)
+            log.warning("keep-alive: instance %s LEFT RUNNING (billing!)", pid)
             if st:
                 log.warning("  ssh -i %s -p %d %s@%s   # cd %s",
-                            rp.ssh_key, st[1], rp.ssh_user, st[0], remote)
+                            rmt.ssh_key, st[1], rmt.ssh_user, st[0], remote)
             log.warning("  dubadabidu remote kill --overlay config.gpu.yaml"
                         "   # when done")
-            log.warning("  watchdog will self-destruct it in ~%.0f min regardless",
+            log.warning("  the reaper and on-box watchdog destroy it in ~%.0f min regardless",
                         (deadline - time.time()) / 60)
         else:
             state._terminate_tracked()  # state-file driven: fires even if provision crashed

@@ -14,7 +14,7 @@ dependencies = [
   "av<19",
   # torch/torchaudio: DECLARED and LOCKED since v0.5 (uv.lock). On Linux torch
   # resolves from the cu130 index ([tool.uv.sources] below) — the wheel must
-  # not need a newer driver than runpod.min_cuda_version admits. On macOS it
+  # not need a newer driver than remote.vast.min_cuda admits. On macOS it
   # comes from PyPI. torchaudio is NOT version-locked to torch any more: 2.11.1
   # ships py3-none (stable-ABI) wheels requiring only torch>=2.11, from PyPI on
   # both platforms. BUT the PyPI Linux wheel is the CUDA 13 build
@@ -39,14 +39,14 @@ dependencies = [
   "ruaccent==1.5.8.3",
   # PINNED, and it is load-bearing. qwen-tts pins transformers==4.57.3 and
   # faster-qwen3-tts requires <5,>=4.57, but neither is a dependency of THIS
-  # project — they install later, from runpod.engine_setup. ruaccent declares
+  # project — they install later, from remote.engine_setup. ruaccent declares
   # `transformers` UNPINNED, so adding it (2026-08-03) let pip resolve 5.14.1
   # into .[dev] and the qwen install could no longer be satisfied:
   #     qwen unavailable: faster-qwen3-tts (tts.qwen_fast is on)
   # A whole ru-stress A/B measured nothing and cost a pod. Declaring the version
   # the engine needs makes the constraint explicit instead of emergent.
   "transformers==4.57.3",
-  # faster-qwen3-tts (installed later from runpod.engine_setup) requires <1.0;
+  # faster-qwen3-tts (installed later from remote.engine_setup) requires <1.0;
   # declaring it keeps the lock and the engine install agreeing.
   "huggingface-hub>=0.36,<1.0",
   "speechbrain==1.1.0",   # ECAPA-TDNN speaker similarity (qc), Apache-2.0
@@ -133,7 +133,7 @@ pythonpath = ["src", "."]
 
 # torch from the CUDA 13.0 index on Linux (the pod), PyPI elsewhere (the Mac).
 # Drivers are backward- but not forward-compatible, so the wheel's CUDA must
-# not exceed the oldest driver runpod.min_cuda_version admits (13.0). Asserted
+# not exceed the oldest driver remote.vast.min_cuda admits (13.0). Asserted
 # by tests/infra/test_cuda_pins.py::test_torch_wheel_matches_the_oldest_allowed_driver.
 # cu130, not cu12x: torchaudio 2.11.1's Linux wheel needs the CUDA 13 runtime
 # (see the dependencies comment). 2.15 exists only as cu132 (13.2 drivers).

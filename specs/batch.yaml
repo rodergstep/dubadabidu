@@ -34,7 +34,7 @@ accept:
 
 budget:
   # M1 (local) budget = bounded retries. M2 adds usd/gpu-hour caps that the
-  # RunPod infra agent enforces.
+  # remote infra agent enforces.
   max_reroll_rounds: 2      # mechanical fix rounds per video/lang
 
 policy:

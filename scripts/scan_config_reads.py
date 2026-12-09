@@ -39,8 +39,9 @@ PARAMS: dict[str, dict[str, str]] = {
     "s5_fit.py": {"tu": "tts", "f": "fit", "fit_cfg": "fit"},
     "s6_mix.py": {"mix": "mix", "norm": "mix.segment_norm", "m": "mix.master"},
     "s1_extract.py": {"sep": "separation", "sep_cfg": "separation"},
-    **{f: {"rp": "runpod"} for f in ("runpod.py", "state.py", "transport.py",
-                                     "orchestrator.py", "diagnostics.py")},
+    **{f: {"rmt": "remote", "v": "remote.vast"}
+       for f in ("vast.py", "state.py", "transport.py", "orchestrator.py",
+                 "diagnostics.py", "health.py")},
     "prep.py": {"p": "prep"},
     "tune.py": {"tn": "tune"},
     "bakeoff.py": {"t": "tts", "tcfg": "bakeoff.tune", "bcfg": "bakeoff"},
@@ -85,7 +86,7 @@ def _chain(node: ast.AST, env: dict[str, str]) -> str | None:
         return _chain(node.values[0], env)
     if isinstance(node, ast.Dict):
         # {**cfg, "tts": {...}} is still the whole config; {**DEFAULTS,
-        # **cfg["runpod"]} is the runpod block: follow the first ** spread
+        # **cfg["remote"]} is the remote block: follow the first ** spread
         # that resolves (key None marks a spread)
         for k, v in zip(node.keys, node.values, strict=True):
             c = _chain(v, env) if k is None else None

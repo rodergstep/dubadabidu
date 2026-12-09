@@ -7,7 +7,7 @@ import logging
 from dubadabidu.core.config.schema import Config
 
 
-log = logging.getLogger("dubadabidu.runpod")
+log = logging.getLogger("dubadabidu.remote")
 
 
 # uv pinned on the pod to the version that wrote uv.lock (lock format drifts).
@@ -31,13 +31,6 @@ REMOTE_SETUP = (  # rsync/ffmpeg already installed in step 0
     # NOTE the doubled braces: REMOTE_SETUP is a .format() template, so a literal
     # shell `{ ...; }` group must be written {{ ...; }} or format() reads it as a
     # placeholder and raises KeyError. Caught by the tests, before a pod.
-    # PREBUILT IMAGE (docker/Dockerfile, PLAN_v0.5 P3): link its venv in when
-    # its stamp matches THIS project's uv.lock; anything else (no image, old
-    # image, edited lock) falls through to the normal build below.
-    "if [ ! -e .venv ] && [ -f /opt/venv/.uv-lock-sha256 ] && "
-    "[ \"$(cat /opt/venv/.uv-lock-sha256)\" = \"$(sha256sum uv.lock | cut -c1-64)\" ]; "
-    "then ln -s /opt/venv .venv; "
-    "echo '[setup] prebuilt image venv matches uv.lock — linked'; fi; "
     "[ -x .venv/bin/python ] || "
     "python3 -m venv .venv || {{ echo '[setup] no venv module — installing'; "
     "apt-get install -y -q python3-venv && python3 -m venv .venv; }}; "
@@ -99,7 +92,7 @@ REMOTE_TASK = {
 }
 
 
-# The base image (runpod/pytorch, Ubuntu) lacks rsync/ffmpeg — install them
+# The base image (Ubuntu) lacks rsync/ffmpeg — install them
 # BEFORE the project sync (rsync-over-ssh needs rsync on the pod). The retry loop
 # rides out the container's own boot-time apt holding the dpkg lock. Ubuntu's apt
 # ffmpeg carries librubberband, so s5 auto-selects the rubberband stretcher
@@ -110,7 +103,7 @@ REMOTE_TASK = {
 # ffmpeg on this (older) base image expanded to "10 upgraded, 143 newly
 # installed" and the upgrades included the C/C++ runtime -- libgcc-s1,
 # libstdc++6, gcc-12-base, plus libc-bin triggers. Swapping those out from under
-# the running sshd killed it, and sshd is what keeps a RunPod box reachable: apt
+# the running sshd killed it, and sshd is what keeps a rented box reachable: apt
 # reported success and then the very next SSH connection was refused. That took
 # down two pods in a row (2026-07-30), at the rsync on one and at REMOTE_SETUP on
 # the other -- same step, different pods, so not spot preemption.
