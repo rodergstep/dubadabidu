@@ -34,3 +34,22 @@ def test_the_cli_entry_point_is_shipped() -> None:
 def test_research_and_shims_are_not_shipped() -> None:
     shipped = set(_setuptools().get("packages") or [])
     assert not {p for p in shipped if p.split(".")[0] in ("research", "pipeline", "qc")}
+
+
+def test_every_source_file_is_in_the_wheel() -> None:
+    """A .py file outside a listed package ships only through package-data.
+    engines/tts/workers/ is such a directory (no __init__.py: its scripts run
+    in each engine's own environment), and the wheel left it out, so an
+    installed dubadabidu could not start the ESpeech or ZONOS3 worker."""
+    from fnmatch import fnmatch
+    st = _setuptools()
+    packages = set(st.get("packages") or [])
+    globs = (st.get("package-data") or {}).get("dubadabidu", [])
+    root = REPO / "src" / "dubadabidu"
+    missing = []
+    for p in sorted(root.rglob("*.py")):
+        pkg = ".".join(p.parent.relative_to(REPO / "src").parts)
+        rel = p.relative_to(root).as_posix()
+        if pkg not in packages and not any(fnmatch(rel, g) for g in globs):
+            missing.append(rel)
+    assert not missing, f"not in the wheel (no package, no package-data glob): {missing}"
