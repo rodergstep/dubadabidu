@@ -117,6 +117,7 @@ packages = [
   "dubadabidu.infra",
   "dubadabidu.infra.remote",
   "dubadabidu.lab",
+  "dubadabidu.lab.bakeoff",
   "dubadabidu.qc",
   "dubadabidu.review",
   "dubadabidu.stages",
