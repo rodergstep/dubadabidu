@@ -54,7 +54,7 @@ def test_synth_hash_changes_with_engine_override():
 
 
 
-def test_gpu_profile_actually_routes_production_to_qwen():
+def test_gpu_profile_actually_routes_production_to_the_chosen_engines():
     """bakeoff.engines drives only the BAKE-OFF's loop. A real `run` resolves
     through tts.engine, which config.gpu.yaml never set — so it inherited
     chatterbox from config.yaml and the first production run was minutes from
@@ -67,8 +67,10 @@ def test_gpu_profile_actually_routes_production_to_qwen():
                      yaml.safe_load(config("config.gpu.yaml").read_text()))
     from dubadabidu.core.config.schema import validate
     t = validate(cfg).tts
+    from dubadabidu.core.languages import forced_engines
     for lang in cfg["languages"]:
-        assert resolve_engine(t, lang) == "qwen", (
+        # qwen unless the language table forces the blind-test winner (§2.1u)
+        assert resolve_engine(t, lang) == forced_engines().get(lang, "qwen"), (
             f"{lang} resolves to {resolve_engine(t, lang)}, not the engine the "
             f"bake-off selected — tts.engine and bakeoff.engines disagree")
 

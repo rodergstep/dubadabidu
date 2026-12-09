@@ -175,7 +175,7 @@ def test_reuse_probe_covers_run_tasks_not_just_bakeoff():
     never skip setup and course.py re-bootstrapped once per video."""
     from dubadabidu.infra.remote.bootstrap import engines_for_task
     cfg = settings({"tts": {"engine": "qwen"}, "bakeoff": {"engines": ["qwen"]}})
-    assert engines_for_task(cfg, "run", ["en", "ru"]) == ["qwen"]
+    assert engines_for_task(cfg, "run", ["en", "ru"]) == ["qwen", "espeech"]
     assert engines_for_task(cfg, "autopilot", ["en"]) == ["qwen"]
     assert engines_for_task(cfg, "bakeoff", ["en"]) == ["qwen"]
 
@@ -205,12 +205,12 @@ def test_engine_list_handed_to_the_installer_is_engine_names():
     shipped config must be a known engine."""
     import yaml
     from dubadabidu.core.logic import deep_merge
-    from dubadabidu.infra.remote.bootstrap import engines_for_task, ENGINE_MODULE
+    from dubadabidu.infra.remote.bootstrap import ENGINE_MODULE, ENGINE_PYTHON, engines_for_task
     cfg = deep_merge(yaml.safe_load(open("config.yaml", encoding="utf-8")),
                      yaml.safe_load(open(config("config.gpu.yaml"), encoding="utf-8")))
     for task in ("bakeoff", "run"):
         for e in engines_for_task(validate(cfg), task, ["en", "ru"]):
-            assert e in ENGINE_MODULE, (
+            assert e in ENGINE_MODULE or e in ENGINE_PYTHON, (
                 f"{task}: {e!r} is not an engine name — if a path reaches "
                 f"_install_engines it silently installs nothing")
 

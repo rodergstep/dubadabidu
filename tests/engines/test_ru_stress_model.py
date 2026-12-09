@@ -12,7 +12,9 @@ FT = "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf"
 
 
 def _cfg(**kw: object) -> Tts:
-    return toy_tts({"engine": "qwen", "engine_by_lang": {}, "reference_wav": "r.wav", **kw})
+    # ru routes to espeech by the language table; these are qwen-on-ru tests
+    return toy_tts({"engine": "qwen", "engine_by_lang": {"ru": "qwen"}, "reference_wav": "r.wav",
+                    **kw})
 
 
 def test_per_language_checkpoint_resolves_and_falls_back() -> None:

@@ -56,6 +56,16 @@ def load(project_root: Path, config: Path, overlays: Sequence[str],
                                                   encoding="utf-8")))
     if engine:
         cfg["tts"]["engine"] = engine
+        # --engine also takes over the languages the table forces elsewhere,
+        # wherever the named engine can speak them: `--engine edge` is the
+        # no-GPU fixture run and must not send ru to ESpeech, which exists only
+        # on a pod. `--engine qwen` still leaves uk alone (qwen has none).
+        from dubadabidu.core.languages import engine_speaks, forced_engines
+        by_lang = dict(cfg["tts"].get("engine_by_lang") or {})
+        for lang in forced_engines():
+            if engine_speaks(engine, lang):
+                by_lang[lang] = engine
+        cfg["tts"]["engine_by_lang"] = by_lang
     # every key of the MERGED config must be declared (a typo used to be
     # silently ignored and the code ran on its default) — PLAN_v0.5 P7
     return validate(cfg)

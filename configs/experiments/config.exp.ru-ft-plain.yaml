@@ -4,6 +4,8 @@
 # Model card: https://huggingface.co/siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf (Apache-2.0 weights; training-TEXT
 # licence caveat is a human decision, PLAN_v0.5 P4.0 — settle it before use).
 tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}
   qwen_model_dir: siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf
   ru_stress: false
 bakeoff:

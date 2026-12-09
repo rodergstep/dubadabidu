@@ -36,6 +36,8 @@
 # that this arm loses on voice quality even if the stress improves. Arm C
 # (config.exp.ru-icl-plain.yaml) is what separates those two effects.
 tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}
   ru_stress: true                 # marked TARGET
   ru_stress_force: true   # REFUTED arm, kept reproducible: marks on the BASE model (synthesize refuses this otherwise)
   qwen_x_vector_only: false       # full ICL: ref audio + ref transcript

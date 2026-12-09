@@ -4,6 +4,8 @@
 # and marked transcript copied verbatim from config.exp.ru-icl-stress.yaml so
 # the only difference from that refuted base-model arm is the checkpoint.
 tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}
   qwen_model_dir: siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf
   ru_stress: true
   qwen_x_vector_only: false

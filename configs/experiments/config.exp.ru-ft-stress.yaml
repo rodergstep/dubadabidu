@@ -4,6 +4,8 @@
 # ru-control is the shipping decision. The base model with these marks went
 # WER 0.068 -> 0.811 (FINDINGS 2.1b) — the WER gate catches a repeat at once.
 tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}
   qwen_model_dir: siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf
   ru_stress: true
 bakeoff:

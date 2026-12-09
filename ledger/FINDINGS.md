@@ -79,6 +79,8 @@ would reach 4 of 9 (§2.1k.6). Not the refuted U+0301 route (§2.1b/2.1bb).
 | "More ratings will fix refit" | no — the audio is uniformly good now | 2.0 |
 | **Re-fitting qc.eval.weights at all** | **72 length-free groups: every metric at chance** | **2.1p** |
 | Audiobox Aesthetics as a take judge | no axis above chance in en or ru | 2.1s |
+| Open audio-LLM (Qwen3-Omni) as a ru stress detector | AUC 0.497, 2 of 13 marked words | 2.1t |
+| ESpeech nfe 64 / presence+air EQ | 7-8 dB brighter, inaudible to the listener | 2.1v |
 
 ### Method rules earned the hard way
 - **Compute the binomial before believing a small blind test.** A 2-of-3 has a
@@ -955,6 +957,122 @@ PLAN_v0.5 P4) is where the signal is.
 protocol for its documented position-B bias. `qc/judge.py`'s `ClipScorer`
 interface is where it would plug in; given this result and §2.0, it is low
 priority.
+
+### 2.1t An open audio-LLM does not hear Russian stress errors (2026-12-09)
+
+**CLAIM** An audio language model that reads the sentence and hears the take
+at once settles the intended reading from context — the thing every
+oracle-based detector lacked (§2.1h) — and so flags the mis-stressed words the
+listener marks. Open models only (owner's rule: no Google/Microsoft service).
+**EVIDENCE** `python -m research.stress_judge_pod` (one A100 80GB pod, ~$2.10
+across three launches, two of them script bugs that died in minutes). Gate
+fixed in `research/stress_judge.py` before scoring: AUC ≥ 0.80, p < 0.05
+(0.025 with two models), word recall ≥ 0.50, ≤ 20% of Silero v5_ru control
+takes flagged. Labels: the 46 shipped ru takes with the 13 words marked on
+2026-08-11 (§2.1k), plus the 25 production clips of the §2.1r blind test.
+
+| judge | AUC | p | words found | control flagged | ft-control AUC | unreadable |
+|---|---|---|---|---|---|---|
+| Qwen3-Omni-30B-A3B-Instruct | **0.497** | 0.46 | **2/13** | 13% | 0.439 | 0/234 |
+| Qwen3-Omni-30B-A3B-Thinking | 0.486 | 1.00 | 0/13 | 4% | 0.500 | **157/234** |
+
+**VERDICT** **REFUTED for Instruct.** Chance discrimination. 8 of the 10
+marked takes got no flag at all; two clean-labelled takes (u0007, u0026) got
+8-11 flags each, function words (`и`, `до`) included. Quiet on Silero, so it
+is not flagging at random — it simply does not hear the error the listener
+hears. **Thinking is INCONCLUSIVE, not refuted:** 157 answers came back empty
+(the reasoning used the whole 4096-token budget before answering), and the 77
+readable ones found none of the 13 words. Not worth a re-run on that showing.
+**FIFTH detector to fail the gate** (§2.1f, g, h, i, now this), and the first
+with context, which removes the oracle explanation of §2.1h: the model had the
+sentence and still could not hear it.
+**ENCODED** `research/stress_judge.py` (gate + labels), `research/stress_judge_pod.py`
+(all arms on one pod), `ledger/stress_judge_validation_{instruct,thinking}.json`.
+Not wired into selection.
+
+### 2.1u Open cloning voices beat production by ear, ru and uk (2026-12-09)
+
+**CLAIM** A cloning TTS that takes stress marks natively (ru) or speaks
+Ukrainian natively (uk) beats the shipped voice, judged blind.
+**EVIDENCE** `python -m research.voice_bakeoff_pod` (one L4 at $0.69/h, ~17 min,
+~$0.20) then `research.voice_bakeoff ingest`. Every arm cloned the production
+reference (`ref/sketch_ref_08.trim12s.wav`) and read the shipped ru track's 46
+sentences (uk: their source sentences). Blind within-sentence pages
+(`review/compare`, 20 longest groups, one take per voice, shuffled); listener
+picked best and marked unusable. Truth: `bakeoff/compare_{ru,uk}_voices_truth.json`.
+
+| lang | voice | best | unusable | p (binomial vs chance) |
+|---|---|---|---|---|
+| ru | **ESpeech-TTS-1 RL-V2** (F5, RUAccent "+" marks) | **16/20** | **0/20** | 2.5e-5 (chance 1/3) |
+| ru | production qwen (`qwen+fast+control`) | 4/20 | 5/20 | — |
+| ru | ZONOS3-Mini (`language="ru"`) | 0/20 | 7/20 | — |
+| uk | **ZONOS3-Mini** (`language="uk"`) | **19/19** | **0/20** | 1.9e-6 (chance 1/2) |
+| uk | edge-tts OstapNeural (production, not cloned) | 0/19 | 20/20 | — |
+
+On the 8 groups whose takes carry listener stress marks (§2.1k), ESpeech won 7
+(p 0.003): it wins on the stress defect specifically, not only on timbre.
+Production's 5/20 unusable matches the ~29% stress-defect rate (§2.1j).
+**VERDICT** **SUPPORTED, both languages.** Largest by-ear margin in this ledger.
+ru: ESpeech replaces qwen as the ru engine candidate; uk: ZONOS3 replaces edge
+(also removes the Microsoft dependency, owner's rule).
+**CAVEATS** One listener, one video, one take per voice. ESpeech and ZONOS3
+read ~25-35% longer than production's clips (median 8.0 / 7.3 s vs 5.9 s), so
+fitting to the timeline is untested. mova-tts (uk) not tested: its gated
+NeuCodec was not accessible. ESpeech's demo app caps the reference at 12 s.
+**NEXT** Engine adapters in `engines/tts/` and a full-video run through s4-s8
+(fit + mix), then the listener on the finished track.
+**ENCODED** `research/voice_bakeoff.py`, `research/voice_bakeoff_pod.py`,
+`research/voices/` (the test); in the product: `core/languages.py` routes ru ->
+espeech and uk -> zonos3, `engines/tts/worker.py` + `engines/tts/workers/`
+(own-environment workers), `runpod.engine_setup.{espeech,zonos3}`. A
+full-video run (s4-s8 incl. fitting) has NOT been done on a pod; a 5-sentence run on
+the Mac (ESpeech on MPS) went s4-s6 cleanly: 4 fit as-is, 1 shortened, 0 overflow.
+
+### 2.1v ESpeech's "dull, some noises": no setting the ear can hear (2026-12-09)
+
+**CLAIM** The listener's complaint about ESpeech ("technically it sounds dull,
+some noises time to time") is fixed by more flow steps (nfe 32 -> 64) and/or a
+presence/air EQ (+3 dB @ 3 kHz, +4 dB shelf @ 6 kHz, de-ess cut removed).
+**EVIDENCE** `python -m research.espeech_ab` (Mac, free): 5 sentences x 4 arms,
+same seed per sentence, RMS-matched. Measured: the EQ arms reach the speaker's
+own reference brightness (2-4 kHz -20.5 vs ref -21.9 vs production -23.6 dB re
+0.5-1 kHz; >6 kHz -32 vs ref -31..-34 vs -40). Clip lengths identical across arms.
+**VERDICT** **REFUTED by ear.** The listener heard no difference between the
+four arms ("maybe some of them are slower" — they are not, lengths match to
+10 ms). A 7-8 dB measured brightness change is below what this listener
+resolves on this material; nfe stays 32 (half the cost), no EQ is added.
+Same pattern as §2.0/§2.2: the ear, not the spectrum, is the gate.
+
+### 2.1w ESpeech's voice sample matters more than its settings (2026-12-09)
+
+**CLAIM** A brighter/cleaner reference fixes ESpeech's "dull" where settings
+could not (§2.1v), because F5-style cloning copies the sample's recording.
+**EVIDENCE** `python -m research.espeech_ref_ab` (Mac, free): 5 sentences x 4
+references, nfe 32, production master, same seed, RMS-matched. Palette-lesson
+samples cut at a pause, transcripts whisper large-v3 on the trimmed clip.
+
+| sample | clarity 2-4 kHz | air >6 kHz | speaking time | best | unusable |
+|---|---|---|---|---|---|
+| sketch_ref_08.trim12s (production) | -23.6 | -39.9 | 49.5 s | 1/5 | 3/5 |
+| palette ref_02, 8.9 s (brightest) | -19.7 | -36.3 | 36.6 s | 2/5 | 1/5 |
+| palette ref_03, 10.6 s (cleanest) | -17.7 | -34.5 | 43.7 s | 2/5 | 1/5 |
+| palette ref_04, 10.0 s | -19.1 | -31.3 | 55.6 s | 0/5 | 4/5 |
+
+**VERDICT** **DIRECTIONAL, not significant** (5 groups; 2/5 at chance 1/4 is
+p 0.37). Listener: "sounds a little bit better". ref_02 and ref_03 tie; both
+are unusable less often than production (1/5 vs 3/5). The sample also sets the
+PACE (ref_02 reads 26% shorter than production), which matters for fitting.
+ref_04 is clearly worst despite the most "air": brightness alone is not it.
+
+**TIE-BREAK** `python -m research.espeech_ref_tiebreak`: 15 NEW sentences (all 7
+stress-marked + 8 longest), ref_02 vs ref_03 blind. **ref_02 13/15** (p 0.007
+two-sided), 6/7 on the stress-marked ones. Fit to the video slot, raw takes:
+ref_02 13/15 fit as-is, 15/15 within 1.15x, total 167 s for a 216 s slot;
+ref_03 10/15, 13/15, 200 s.
+**ENCODED** `tts.engine_reference.espeech` (config.gpu.yaml) =
+ref/engine/espeech_palette_ref02.wav (8.9 s) + its transcript; qwen/zonos3 keep
+`reference_wav`. Only ru synth keys move (espeech clones from it). Full-video
+run with it still pending.
 
 ### 2.1r The ru-stress fine-tune loses to production by ear (2026-11-24)
 

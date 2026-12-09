@@ -85,15 +85,17 @@ def test_source_language_is_uk_or_ru() -> None:
         validate(dict(cfg, source_language="pl"))
 
 
-def test_uk_is_voiced_by_edge() -> None:
-    """FINDINGS §2.4: qwen's "Auto" Ukrainian was unusable by ear."""
+def test_uk_and_ru_are_voiced_by_the_blind_test_winners() -> None:
+    """FINDINGS §2.4: qwen's "Auto" Ukrainian was unusable by ear; §2.1u:
+    zonos3 beat edge on uk 19/19 and espeech beat qwen on ru 16/20."""
     import yaml
     base = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
     gpu = yaml.safe_load(config("config.gpu.yaml").read_text(encoding="utf-8"))
     from dubadabidu.core.logic import deep_merge
     for cfg in (base, deep_merge(base, gpu)):
         t = validate(cfg).tts
-        assert M.resolve_engine(t, "uk") == "edge"
+        assert M.resolve_engine(t, "uk") == "zonos3"
+        assert M.resolve_engine(t, "ru") == "espeech"
         assert M.resolve_engine(t, "en") == "qwen"
 
 

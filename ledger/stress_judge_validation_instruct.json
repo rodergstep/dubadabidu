@@ -1,0 +1,33 @@
+{
+ "model": "Qwen/Qwen3-Omni-30B-A3B-Instruct",
+ "prompt": "5725df72",
+ "repeats": 2,
+ "shipped_auc": 0.497,
+ "shipped_p": 0.4641,
+ "shipped_n": [
+  10,
+  36
+ ],
+ "word": {
+  "marked": 13,
+  "recalled": 0.154,
+  "flags_total": 30.5,
+  "flags_on_marked": 2.0
+ },
+ "control_flag_rate": 0.13,
+ "control_n": 46,
+ "ft_control_auc": 0.439,
+ "ft_control_n": [
+  3,
+  22
+ ],
+ "self_agreement": 0.889,
+ "gate": {
+  "auc": false,
+  "p": false,
+  "recall": false,
+  "control": true
+ },
+ "verdict": "FAIL",
+ "unparsed": 0
+}

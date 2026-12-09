@@ -22,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="stop after this stage (e.g. --to s7_subtitles to "
                          "produce audio+subs but skip mux — the remote GPU path "
                          "muxes locally so the source video never uploads)")
-    ap.add_argument("--engine", default=None, choices=["qwen", "edge"])
+    ap.add_argument("--engine", default=None, choices=["qwen", "edge", "espeech", "zonos3"])
     ap.add_argument("--spec", default=None,
                     help="acceptance spec for `autopilot` "
                          "(default specs/batch.yaml)")

@@ -108,7 +108,10 @@ So: check names against their definitions, not against intent.
     from dubadabidu.core.config.schema import validate                # noqa: E402
     typed_tts = validate(m).tts
     prod = {lang: resolve_engine(typed_tts, lang) for lang in m["languages"]}
-    if set(prod.values()) - bo_engines - {"edge"}:
+    # the language table's forced engines were chosen by a blind listening test
+    # (FINDINGS §2.1u), not by the engine-level bake-off
+    from dubadabidu.core.languages import forced_engines            # noqa: E402
+    if set(prod.values()) - bo_engines - {"edge"} - set(forced_engines().values()):
         bad(f"production resolves to {sorted(set(prod.values()))} but the bake-off "
             f"validated {sorted(bo_engines)} — they must agree")
     else:
@@ -320,8 +323,8 @@ def test_ru_stress_layer_is_wired_and_salted():
 
     # 2. it must salt the cache, or accented text serves unaccented audio
     from dubadabidu.core.manifest import synth_hash
-    base = {"engine": "qwen", "reference_wav": "r.wav", "cfg_weight": 0.0,
-            "exaggeration": 0.5}
+    base = {"engine": "qwen", "engine_by_lang": {"ru": "qwen"}, "reference_wav": "r.wav",
+            "cfg_weight": 0.0, "exaggeration": 0.5}
     assert synth_hash("привет", "ru", toy_tts(base)) != \
         synth_hash("привет", "ru", toy_tts(base, ru_stress=True)), \
         "ru_stress does not move synth_hash — cached unaccented takes would be " \

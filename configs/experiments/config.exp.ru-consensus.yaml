@@ -30,6 +30,8 @@
 # and consensus ships the error with confidence. The 0-of-8 both-bad observation
 # cannot rule this out — it was measured with two takes, not five.
 tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}
   variant_label: k5
 
 bakeoff:

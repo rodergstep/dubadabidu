@@ -9,6 +9,8 @@
 # Cheap, and it decides whether the ru reference sweep's 0.029 winning margin
 # was a result or a coin flip.
 tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}
   variant_label: control
 
 bakeoff:
