@@ -92,7 +92,7 @@
  "fingerprint": {
   "ffmpeg": "ffmpeg version 8.1.2 Copyright (c) 2000-2026 the FFmpeg developers",
   "librosa": "0.11.0",
-  "numpy": "2.4.6",
+  "numpy": "2.5.4",
   "pedalboard": "0.9.24",
   "pydub": "0.25.1",
   "soundfile": "0.14.0",
