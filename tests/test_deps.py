@@ -441,6 +441,9 @@ def _doctor_lines(monkeypatch, *, device, remote_key):
     # the leak check (L4) would call the Vast API: an empty account here
     from dubadabidu.infra.remote import diagnostics
     monkeypatch.setattr(diagnostics, "leaks", lambda cfg: [])
+    # with a translation key in the shell, doctor would ask the real endpoint
+    # for its model list
+    monkeypatch.setattr(dub, "_check_translation_models", lambda tcfg, check: None)
     import yaml
     from dubadabidu.core.logic import deep_merge
     cfg = deep_merge(yaml.safe_load((ROOT / "config.yaml").read_text()),
