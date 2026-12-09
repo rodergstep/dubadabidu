@@ -20,9 +20,10 @@ against the source (`fit.drift_max_s`) rather than being squeezed to fit.
 | English, French, German, Spanish (en, fr, de, es) | no | yes | Qwen3-TTS 1.7B |
 
 - **How the voices were chosen:** the ru and uk voices won blind listening
-  tests on 2026-12-09 (`ledger/FINDINGS.md` §2.1u). ESpeech beat the previous
-  Russian voice 16/20 and was never marked unusable; ZONOS3 beat the previous
-  Ukrainian voice 19/19.
+  tests on 2026-12-09 (`ledger/FINDINGS.md` §2.1u). For Russian, ESpeech was
+  picked best in 16 of 20 sentences against the previous voice (Qwen3-TTS) and
+  ZONOS3, and was never marked unusable. For Ukrainian, ZONOS3 was picked best
+  in 19 of 19 against the previous voice (edge-tts, which does not clone).
 - **Where routing lives:** the table is `src/dubadabidu/core/languages.py`.
   `tts.engine_by_lang` or `--engine` overrides it.
 - **Choosing targets:** the default target list is `languages: [en, fr, de,
@@ -37,7 +38,9 @@ against the source (`fit.drift_max_s`) rather than being squeezed to fit.
 
 Your computer drives everything, and only speech synthesis needs an NVIDIA GPU.
 `dubadabidu remote run` rents a GPU instance on [Vast.ai](https://vast.ai) for
-that step, then destroys it. The source video never leaves your machine.
+that step, then destroys it. The source video never leaves your machine. The
+right-hand column below shows where `remote run` runs each stage; a plain
+`dubadabidu run` runs all of them on your machine.
 
 ```
 s1_extract     ffmpeg audio + BS-RoFormer vocal/background separation   local
@@ -50,13 +53,18 @@ s3_translate   LLM translation (any OpenAI-compatible endpoint):        local
 s4_synthesize  voice cloning per the table above, best-of-N takes;      GPU
                ESpeech and ZONOS3 run as worker processes in their
                own Python environments
-s5_fit         soft-anchor timeline; stretch ≤ 1.12× with rubberband    GPU
-               (atempo fallback), else a shorter translation variant
+s5_fit         soft-anchor timeline; per segment: as-is → stretch       GPU
+               ≤ 1.12× (rubberband, else atempo) → a shorter variant
+               → an LLM emergency shorten → flagged as overflow
 s6_mix         per-segment level match, mastering, ducked background,  local
                loudness normalised to -16 LUFS
 s7_subtitles   one SRT per language from the placed dub timing          local
 s8_mux         one MP4: video copy + audio tracks + mov_text subtitles  local
 ```
+
+`dubadabidu qc` checks the result afterwards. It back-transcribes every dub to
+catch dropped or invented words (WER), and scores each segment for speaker
+similarity, MOS and pitch variation.
 
 `work/<video>/manifest.json` holds everything about a video in one editable
 JSON file. Fix a transcript or a translation there and re-run from s4: a
@@ -140,12 +148,12 @@ not the voice.
 
 ### 3. Remote run: your cloned voice on a Vast.ai GPU
 
-Create an SSH key for the instances. Any ed25519 key works; its `.pub` is
-attached to each instance. `remote.ssh_key` in `configs/config.gpu.yaml` names
-the key file, so point it at yours.
+The instances are reached over SSH with `~/.ssh/id_ed25519`; its `.pub` is
+attached to each instance. To use a different key, set `remote.ssh_key` in
+`configs/config.gpu.yaml`. If you have no key yet, create one:
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_dubadabidu
+ssh-keygen -t ed25519
 ```
 
 Transcribe locally, then **hand-review the source text** (`text_src`) in
@@ -196,7 +204,7 @@ Edit the flagged segments in the manifest and re-run with
 - `dubadabidu review` builds worst-first review pages
   (`work/<video>/review_<lang>.html`);
 - `dubadabidu verdicts <video> <export.json>` writes your accept/reject calls
-  back into the manifest.
+  back into the manifest and the ratings ledger (`ledger/ratings_<lang>.json`).
 
 ## Commands
 
@@ -204,7 +212,8 @@ Edit the flagged segments in the manifest and re-run with
 dubadabidu doctor                          check the environment
 dubadabidu run <video...>                  all stages (--from/--to, --langs, --engine, --force, --keep-going)
 dubadabidu stage <stage> <video...>        one stage
-dubadabidu preamble <video>                s1 + s2 + reference candidates, then a pause for review
+dubadabidu preamble <video>                pass 1: s1 + s2 + reference candidates, then a pause to review text_src;
+                                           pass 2: s3 for one language + reference pick (synthesizes)
 dubadabidu qc | report | evaluate | review <video>
 dubadabidu verdicts <video> <export.json>  write review-page verdicts back
 dubadabidu batch [video...]                per-video × per-language matrix
