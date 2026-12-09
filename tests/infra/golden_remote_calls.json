@@ -39,6 +39,9 @@
     "/v0/bundles/",
     {
      "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
+     },
      "cuda_max_good": {
       "gte": 13.0
      },
@@ -415,6 +418,9 @@
     "/v0/bundles/",
     {
      "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
+     },
      "cuda_max_good": {
       "gte": 13.0
      },
@@ -776,6 +782,9 @@
     "/v0/bundles/",
     {
      "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
+     },
      "cuda_max_good": {
       "gte": 13.0
      },
@@ -1151,6 +1160,9 @@
     "/v0/bundles/",
     {
      "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
+     },
      "cuda_max_good": {
       "gte": 13.0
      },
@@ -1360,6 +1372,9 @@
     "/v0/bundles/",
     {
      "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
+     },
      "cuda_max_good": {
       "gte": 13.0
      },
@@ -1935,6 +1950,9 @@
     "/v0/bundles/",
     {
      "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
+     },
      "cuda_max_good": {
       "gte": 13.0
      },
@@ -2297,6 +2315,9 @@
     "/v0/bundles/",
     {
      "allocated_storage": 80,
+     "compute_cap": {
+      "gte": 800
+     },
      "cuda_max_good": {
       "gte": 13.0
      },

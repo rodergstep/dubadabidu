@@ -220,12 +220,14 @@ def offers(cfg: Config, n: int = 10) -> int:
     ranked = vast.search(rmt)
     v = rmt.vast
     print(f"offers at <= ${rmt.max_price_per_hr}/h, CUDA >= {v.min_cuda}, "
-          f">= {v.min_gpu_ram_gb} GB VRAM, >= {rmt.disk_gb} GB disk "
+          f"compute cap >= {v.min_compute_cap}, >= {v.min_gpu_ram_gb} GB VRAM, "
+          f">= {rmt.disk_gb} GB disk "
           f"({len(ranked)} found):")
     print(f"  {'offer':>10}  {'gpu':<24} {'$/h':>7} {'eff $/h':>8} "
-          f"{'disk $/h':>9} {'$/GB dn':>8} {'$/GB up':>8} {'cuda':>5}")
+          f"{'disk $/h':>9} {'$/GB dn':>8} {'$/GB up':>8} {'cuda':>5} {'cc':>4}")
     for o in ranked[:n]:
         print(f"  {o.id:>10}  {o.gpu[:24]:<24} {o.dph_total:7.3f} "
               f"{o.effective_per_hr:8.3f} {o.storage_per_hr:9.4f} "
-              f"{o.inet_down_per_gb:8.4f} {o.inet_up_per_gb:8.4f} {o.cuda:5.1f}")
+              f"{o.inet_down_per_gb:8.4f} {o.inet_up_per_gb:8.4f} {o.cuda:5.1f} "
+              f"{o.compute_cap:4d}")
     return 0 if ranked else 1

@@ -24,10 +24,11 @@ Call = tuple[str, str, JSON | None]
 
 
 def _offer(oid: int, dph: float, *, machine: int = 0, cuda: float = 13.0,
-           down: float = 0.0, up: float = 0.0, gpu: str = "RTX A4000") -> JSON:
+           down: float = 0.0, up: float = 0.0, gpu: str = "RTX A4000",
+           cc: int = 860) -> JSON:
     return {"id": oid, "machine_id": machine or oid, "gpu_name": gpu,
-            "dph_total": dph, "cuda_max_good": cuda, "storage_cost": 0.1,
-            "inet_down_cost": down, "inet_up_cost": up}
+            "dph_total": dph, "cuda_max_good": cuda, "compute_cap": cc,
+            "storage_cost": 0.1, "inet_down_cost": down, "inet_up_cost": up}
 
 
 class FakeReq:
@@ -65,6 +66,9 @@ def test_search_filters_driver_disk_and_bandwidth_cost() -> None:
     rmt = _gpu_remote()
     q = vast.offer_query(rmt)
     assert q["cuda_max_good"] == {"gte": float(rmt.vast.min_cuda)} == {"gte": 13.0}
+    # CUDA 13 dropped Pascal/Volta; qwen's bf16 wants Ampere (live: P40 and
+    # V100 topped the offers before this filter existed)
+    assert q["compute_cap"] == {"gte": 800}
     assert q["disk_space"] == {"gte": 80} and q["allocated_storage"] == 80, (
         "the espeech + zonos3 environments need 80 GB, and the price must include it")
     assert q["inet_down_cost"] == {"lte": rmt.vast.max_inet_cost_per_gb}
@@ -88,6 +92,8 @@ def test_rank_drops_over_cap_and_old_drivers_and_counts_bandwidth() -> None:
     ranked = vast.rank([
         _offer(1, 0.95),                       # over the cap: dropped
         _offer(2, 0.30, cuda=12.8),            # driver too old for cu130: dropped
+        _offer(5, 0.10, cc=610),               # Tesla P40: CUDA 13 has no Pascal
+        _offer(6, 0.11, cc=750),               # Turing: bf16 only emulated
         _offer(3, 0.20, down=0.02, up=0.02),   # 0.20 + (20*0.02 + 1*0.02) = 0.62
         _offer(4, 0.25),                       # 0.25
     ], rmt)

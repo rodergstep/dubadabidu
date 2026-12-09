@@ -64,21 +64,21 @@ class Clock:
 OFFERS: list[dict[str, object]] = [
     # the server is asked to sort and cap by price; this one ignores both
     {"id": 9000, "machine_id": 90, "gpu_name": "RTX 4090", "dph_total": 0.95,
-     "cuda_max_good": 13.0, "storage_cost": 0.15, "inet_down_cost": 0.0,
+     "cuda_max_good": 13.0, "compute_cap": 860, "storage_cost": 0.15, "inet_down_cost": 0.0,
      "inet_up_cost": 0.0},
     # cheapest effective price: 0.21 with free bandwidth
     {"id": 1001, "machine_id": 11, "gpu_name": "RTX A4000", "dph_total": 0.21,
-     "cuda_max_good": 13.0, "storage_cost": 0.1, "inet_down_cost": 0.0,
+     "cuda_max_good": 13.0, "compute_cap": 860, "storage_cost": 0.1, "inet_down_cost": 0.0,
      "inet_up_cost": 0.0},
     # cheaper per hour than 1002 but its bandwidth bill ranks it last
     {"id": 1004, "machine_id": 14, "gpu_name": "RTX 3090", "dph_total": 0.22,
-     "cuda_max_good": 13.1, "storage_cost": 0.1, "inet_down_cost": 0.02,
+     "cuda_max_good": 13.1, "compute_cap": 860, "storage_cost": 0.1, "inet_down_cost": 0.02,
      "inet_up_cost": 0.02},
     {"id": 1002, "machine_id": 12, "gpu_name": "RTX 4000Ada", "dph_total": 0.25,
-     "cuda_max_good": 13.0, "storage_cost": 0.1, "inet_down_cost": 0.001,
+     "cuda_max_good": 13.0, "compute_cap": 860, "storage_cost": 0.1, "inet_down_cost": 0.001,
      "inet_up_cost": 0.001},
     {"id": 1003, "machine_id": 13, "gpu_name": "RTX A5000", "dph_total": 0.31,
-     "cuda_max_good": 12.8, "storage_cost": 0.1, "inet_down_cost": 0.0,
+     "cuda_max_good": 12.8, "compute_cap": 860, "storage_cost": 0.1, "inet_down_cost": 0.0,
      "inet_up_cost": 0.0},
 ]
 

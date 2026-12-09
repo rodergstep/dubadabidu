@@ -291,6 +291,13 @@ class VastSearch(_Block):
     # needs a 13.0 driver, and an older one installs fine and then reports
     # CUDA: False (tests/infra/test_cuda_pins.py).
     min_cuda: str = "13.0"
+    # GPU architecture floor, as Vast's compute_cap (compute capability x 100,
+    # checked live 2026-12-09). CUDA 13 dropped Maxwell, Pascal and Volta, so
+    # a cu130 torch cannot run on a P40 (610) or V100 (700) although their
+    # driver passes min_cuda — both topped `remote offers` before this filter.
+    # 800 (Ampere), not 750: qwen loads in bfloat16, which Turing only
+    # emulates, and every validated run was on Ampere or newer.
+    min_compute_cap: int = 800
     min_gpu_ram_gb: Number = 16          # measured peak ~12 GB
     min_reliability: Number = 0.98
     verified_only: bool = True

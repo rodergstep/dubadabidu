@@ -113,6 +113,7 @@ def offer_query(cfg: Remote) -> JSON:
         # MB in the REST API. 1000, not 1024: a 16 GB card reports ~16300 MB.
         "gpu_ram": {"gte": float(v.min_gpu_ram_gb) * 1000},
         "cuda_max_good": {"gte": float(v.min_cuda)},
+        "compute_cap": {"gte": v.min_compute_cap},
         "disk_space": {"gte": cfg.disk_gb},
         # prices the offer WITH this disk, so dph_total is GPU + disk
         "allocated_storage": cfg.disk_gb,
@@ -142,6 +143,7 @@ class Offer:
     inet_up_per_gb: float
     effective_per_hr: float      # dph_total + expected bandwidth bill / est_hours
     cuda: float
+    compute_cap: int
 
 
 def _storage_per_hr(o: JSON, disk_gb: int) -> float:
@@ -161,7 +163,9 @@ def rank(raw: list[JSON], cfg: Remote) -> list[Offer]:
     for o in raw:
         dph = _num(o, "dph_total")
         cuda = _num(o, "cuda_max_good") or 0.0
-        if dph is None or dph > cap or cuda < float(v.min_cuda) or o.get("id") is None:
+        cc = int(_num(o, "compute_cap") or 0)
+        if (dph is None or dph > cap or cuda < float(v.min_cuda)
+                or cc < v.min_compute_cap or o.get("id") is None):
             continue
         down, up = _per_gb(o, "down"), _per_gb(o, "up")
         bw = float(v.est_download_gb) * down + float(v.est_upload_gb) * up
@@ -170,7 +174,8 @@ def rank(raw: list[JSON], cfg: Remote) -> list[Offer]:
             gpu=str(o.get("gpu_name") or "?"), dph_total=dph,
             storage_per_hr=_storage_per_hr(o, cfg.disk_gb),
             inet_down_per_gb=down, inet_up_per_gb=up,
-            effective_per_hr=dph + bw / max(float(v.est_hours), 0.1), cuda=cuda))
+            effective_per_hr=dph + bw / max(float(v.est_hours), 0.1), cuda=cuda,
+            compute_cap=cc))
     return sorted(out, key=lambda x: (x.effective_per_hr, x.dph_total))
 
 
