@@ -101,7 +101,7 @@ def test_missing_baseline_is_reported_as_advisory_not_as_a_pass():
     """The old wording ('no incumbent baseline') sat in a column of verdicts and
     read like a neutral note, so a run where the gate never executed looked the
     same as one where it passed."""
-    from dubadabidu.lab.bakeoff import _verdict
+    from dubadabidu.lab.bakeoff.scorecard import _verdict
     ch = {"sim": 0.7, "mos": 2.6, "wer": 0.004}
     v = _verdict("challenger", ch, None, "qwen")
     assert "ADVISORY" in v and "did NOT run" in v
@@ -109,7 +109,7 @@ def test_missing_baseline_is_reported_as_advisory_not_as_a_pass():
 
 
 def test_verdict_still_adopts_when_a_baseline_exists():
-    from dubadabidu.lab.bakeoff import _verdict
+    from dubadabidu.lab.bakeoff.scorecard import _verdict
     inc = {"sim": 0.68, "mos": 2.48, "wer": 0.005}
     better = {"sim": 0.70, "mos": 2.60, "wer": 0.004}
     worse = {"sim": 0.60, "mos": 2.30, "wer": 0.004}
@@ -144,7 +144,7 @@ def test_a_bakeoff_that_measured_nothing_exits_nonzero():
     and the ledger row looked like a clean run — 11.6 min of billed bootstrap
     producing zero rows, indistinguishable from a good result until someone
     opened the scorecard (2026-08-13)."""
-    src = (source("dubadabidu.lab.bakeoff")).read_text(
+    src = (source("dubadabidu.lab.bakeoff.runner")).read_text(
         encoding="utf-8")
     assert "measured NOTHING" in src, "a zero-measurement run still exits 0"
     assert 'all("unavailable" in v for v in per_engine.values())' in src, (
@@ -156,7 +156,7 @@ def test_verdict_names_the_actual_failure():
     """"n/a (not installed)" was printed for every cause and sent a diagnosis
     the wrong way: the install had printed "qwen ok" and what really failed was
     the weights fetch."""
-    from dubadabidu.lab.bakeoff import _verdict
+    from dubadabidu.lab.bakeoff.scorecard import _verdict
     hub = _verdict("qwen", {"unavailable": "An error happened while trying to "
                             "locate the file on the Hub"}, None)
     imp = _verdict("qwen", {"unavailable": "qwen_tts not importable"}, None)
