@@ -4,7 +4,7 @@ from tests.cfgs import settings
 
 
 class _FakeRpi:
-    """Stands in for pipeline.runpod_infra in the batch tests: records the
+    """Stands in for infra.remote.orchestrator in the batch tests: records the
     call and marks the pod stages done in each "synced-back" manifest."""
 
     def __init__(self, tmp_path, fail: frozenset[str] = frozenset()) -> None:

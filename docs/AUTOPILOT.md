@@ -65,7 +65,8 @@ a permutation test, and beating the incumbent out of fold; it refuses below
 ## Milestones (all done; code comments cite them by number)
 - **M1** orchestrator loop against the spec, locally (edge engine).
 - **M2** remote GPU lifecycle (`dubadabidu remote`), validated on a real lesson
-  on RunPod; moved to Vast.ai 2026-12-09 (validation ladder: MIGRATION_VAST.md §8).
+  with the previous provider; on Vast.ai since 2026-12-09, live validation
+  pending (MIGRATION_VAST.md §8).
 - **M3** review-page verdict capture -> manifest + `ledger/ratings_<lang>.json`.
 - **M4** weight re-fit (`dubadabidu refit`) + the FIXES.md playbook.
 

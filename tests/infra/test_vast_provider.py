@@ -321,7 +321,7 @@ def test_state_file_records_the_provider(tmp_path: Path, monkeypatch: pytest.Mon
 def test_an_unknown_provider_in_the_state_file_is_never_destroyed_blind(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(state, "STATE_FILE", tmp_path / "s.json")
-    state.track("pod1", "runpod", 1.0)
+    state.track("pod1", "other", 1.0)
     state._terminate_tracked()
     assert state.tracked_id() == "pod1", "the record must be KEPT, not cleared"
 
@@ -412,7 +412,6 @@ def test_status_fails_on_an_untracked_instance(tmp_path: Path, monkeypatch: pyte
                                               capsys: pytest.CaptureFixture[str]) -> None:
     from dubadabidu.infra.remote import diagnostics
     monkeypatch.setattr(state, "STATE_FILE", tmp_path / "s.json")
-    monkeypatch.setattr(state, "RUNPOD_STATE_FILE", tmp_path / "none.json")
     insts = [{"id": 1, "actual_status": "running", "dph_total": 0.25, "gpu_name": "A4000"},
              {"id": 2, "actual_status": "exited", "dph_total": 0.3,
               "instance": {"diskHour": 0.012}, "gpu_name": "3090"}]

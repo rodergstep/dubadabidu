@@ -171,9 +171,6 @@ def status(cfg: Config) -> int:
               + ("  [held for a hotfix]" if st.get("held_for_hotfix") else ""))
     else:
         print("state file: (none)")
-    if state.RUNPOD_STATE_FILE.exists():
-        print(f"!! {state.RUNPOD_STATE_FILE} exists: a RunPod pod may still be "
-              f"billing. Check the RunPod console, then delete that file.")
     p = provider.active(cfg.remote.provider)
     try:
         insts = p.list_all()
