@@ -4,7 +4,7 @@ passes, what is refused, and that nothing is stored on a refusal."""
 from __future__ import annotations
 
 import json
-import subprocess
+import shutil
 from pathlib import Path
 
 import pytest
@@ -14,9 +14,14 @@ from tests.cfgs import settings
 
 
 def _tone(p: Path, seconds: float = 8.0) -> str:
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-                    f"sine=frequency=200:duration={seconds}", str(p)], check=True)
+    p.write_bytes(f"audio {p.name} {seconds}".encode())
     return str(p)
+
+
+@pytest.fixture(autouse=True)
+def _no_ffmpeg(monkeypatch):
+    """CI has no ffmpeg; the stored copy's format is not what these test."""
+    monkeypatch.setattr(V, "_to_wav", lambda src, dst: shutil.copy(src, dst))
 
 
 def checks(dur=8.0, heard=None, wer=0.05, sim=0.8) -> V.Checks:
