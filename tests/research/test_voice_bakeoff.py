@@ -2,6 +2,7 @@
 """The open-voice bake-off: job export, the pod script, per-line tolerance and
 the blind pages built from pulled clips. No GPU, no network."""
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -72,6 +73,7 @@ def test_pod_script_parses_and_gates_mova(tmp_path: Path) -> None:
         assert "HF_TOKEN" not in s
 
 
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
 def test_ingest_builds_blind_pages(tmp_path: Path) -> None:
     wd = _work(tmp_path)
     cache = tmp_path / "cache"
