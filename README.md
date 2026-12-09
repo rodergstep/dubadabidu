@@ -1,66 +1,84 @@
 # dubadabidu — Ukrainian/Russian → multilingual AI dubbing
 
-Turns a Ukrainian or Russian lesson video (`source_language: uk | ru`; stack
-`--overlay config.source-ru.yaml` for Russian) into one MP4 with dubbed audio
-tracks in English, French, German, Spanish, Russian and Ukrainian (never the
-source itself), plus soft subtitles, in **your own cloned voice**. Ukrainian is
-the exception: Qwen3-TTS has no Ukrainian, so uk is voiced by edge-tts
-`uk-UA-OstapNeural` (`tts.engine_by_lang`, FINDINGS §2.4).
+dubadabidu turns a lesson video spoken in Ukrainian or Russian into one MP4 with
+dubbed audio tracks and soft subtitles in other languages, **in your own cloned
+voice**.
 
-`input/lesson01.mp4` → `output/lesson01_multi.mp4` (video copy + N audio
-tracks + N subtitle tracks), and optionally one MP4 per language.
+`input/lesson01.mp4` → `output/lesson01_multi.mp4` (the video stream copied,
+plus one audio track and one subtitle track per language), and one
+`output/lesson01_<lang>.mp4` per language as well (`mux.per_language`).
 
-Voice-over content with loose sync: dubs may drift a little against the source
-instead of being squeezed (`fit.drift_max_s`). Russian ships with a known
-lexical-stress defect (~29% of takes carry one wrong stress); everything tried
-against it is recorded in `ledger/FINDINGS.md` (CLOSED table).
+It is built for voice-over content with loose sync: a dub may drift a little
+against the source (`fit.drift_max_s`) rather than being squeezed to fit.
+
+## Languages and voices
+
+| Language | Source | Target | Voice (all clone you) |
+|---|---|---|---|
+| Ukrainian (uk) | yes (default) | yes | ZONOS3-Mini |
+| Russian (ru) | yes | yes | ESpeech-TTS-1, reading RUAccent stress marks |
+| English, French, German, Spanish (en, fr, de, es) | no | yes | Qwen3-TTS 1.7B |
+
+- **How the voices were chosen:** the ru and uk voices won blind listening
+  tests on 2026-12-09 (`ledger/FINDINGS.md` §2.1u). ESpeech beat the previous
+  Russian voice 16/20 and was never marked unusable; ZONOS3 beat the previous
+  Ukrainian voice 19/19.
+- **Where routing lives:** the table is `src/dubadabidu/core/languages.py`.
+  `tts.engine_by_lang` or `--engine` overrides it.
+- **Choosing targets:** the default target list is `languages: [en, fr, de,
+  es, ru]` in `config.yaml`. A video is never dubbed into its own language.
+- **Russian input:** stack `--overlay config.source-ru.yaml`, and name the
+  targets you want, since Ukrainian is not in the default list. For example,
+  `--langs en,fr,de,es,uk`.
+- **Not yet tested on a full video:** neither ESpeech nor ZONOS3 has dubbed a
+  complete video yet (see Roadmap).
 
 ## How it runs
 
-The Mac drives everything. Only synthesis needs an NVIDIA GPU, so that part
-runs on a rented Vast.ai GPU instance that is created, used and **always destroyed** by
-`dubadabidu remote run`. The source video never leaves your machine.
+Your computer drives everything, and only speech synthesis needs an NVIDIA GPU.
+`dubadabidu remote run` rents a GPU instance on [Vast.ai](https://vast.ai) for
+that step, then destroys it. The source video never leaves your machine.
 
 ```
-s1_extract     ffmpeg audio + BS-RoFormer vocal/background separation  local
-               (demucs fallback: separation.backend: demucs)
-s2_transcribe  Whisper large-v3 (mlx-whisper on Apple Silicon,           local
-               faster-whisper elsewhere) → utterance manifest
-s3_translate   LLM translation (OpenAI-compatible endpoint), ±10%       local
-               isometric constraint, glossary, 3-pass draft/reflect/adapt
-s4_synthesize  Qwen3-TTS 1.7B Base, cloned from your reference clip      GPU pod
-               (speaker-embedding path), best-of-N takes
-s5_fit         soft-anchor timeline; rubberband stretch ≤ 1.12          GPU pod
+s1_extract     ffmpeg audio + BS-RoFormer vocal/background separation   local
+               (separation.backend: demucs is the fallback)
+s2_transcribe  Whisper large-v3: mlx-whisper on Apple Silicon,          local
+               faster-whisper elsewhere → utterance manifest
+s3_translate   LLM translation (any OpenAI-compatible endpoint):        local
+               glossary, draft → reflect → adapt, sized to each
+               segment's time slot, shorter variants for s5
+s4_synthesize  voice cloning per the table above, best-of-N takes;      GPU
+               ESpeech and ZONOS3 run as worker processes in their
+               own Python environments
+s5_fit         soft-anchor timeline; stretch ≤ 1.12× with rubberband    GPU
                (atempo fallback), else a shorter translation variant
-s6_mix         per-segment level match + mastering + ducked background, local
-               two-pass loudnorm to -16 LUFS
-s7_subtitles   per-language SRT from the placed dub timing               local
-s8_mux         one MP4: video copy + audio tracks + mov_text subtitles   local
-qc             back-transcription WER (hallucination catch) + speaker
-               similarity (clone-drift catch)
+s6_mix         per-segment level match, mastering, ducked background,  local
+               loudness normalised to -16 LUFS
+s7_subtitles   one SRT per language from the placed dub timing          local
+s8_mux         one MP4: video copy + audio tracks + mov_text subtitles  local
 ```
 
-The central data structure is `work/<video>/manifest.json`, one editable JSON
-per video. Fix a transcript or translation there and re-run from s4: only the
-changed segments are re-synthesized (content-hash cache).
+`work/<video>/manifest.json` holds everything about a video in one editable
+JSON file. Fix a transcript or a translation there and re-run from s4: a
+content-hash cache re-synthesizes only the segments that changed.
 
 ## Requirements
 
-- Apple-Silicon Mac (the driver) or Linux x86_64. Python 3.11 or 3.12.
-- [uv](https://docs.astral.sh/uv/) and `ffmpeg` 7.x on `PATH`. An ffmpeg built
-  with librubberband gives cleaner time-stretching; without it s5 uses atempo
-  (`doctor` tells you which).
-- A translation API key (DeepSeek by default; any OpenAI-compatible endpoint,
-  including a local LM Studio or Ollama, works).
-- For cloned voices: a Vast.ai account with credit and an API key, plus an SSH
-  key pair. An instance needs an NVIDIA GPU with ≥ 16 GB VRAM (measured peak
-  ~12 GB), a CUDA ≥ 13.0 driver and 80 GB of disk; `config.gpu.yaml` searches
-  offers at or below $0.70/h, cheapest first.
-- 2–4 clean 15–20 s WAV clips of your voice (see "Reference voice").
-
-dubadabidu runs **from a clone of this repository**. Config, prompts, glossary,
-`.env`, `work/` and the ledgers are resolved relative to the checkout, so a
-wheel installed elsewhere only supports `dubadabidu --help`.
+- **The machine you run it from:** an Apple Silicon Mac or Linux x86_64, with
+  Python 3.11 or 3.12.
+- **Tools:** [uv](https://docs.astral.sh/uv/), and `ffmpeg` 7.x on `PATH`. An
+  ffmpeg built with librubberband stretches more cleanly; without it s5 uses
+  atempo, and `doctor` tells you which you have.
+- **Translation:** an API key for an OpenAI-compatible chat endpoint. DeepSeek
+  is the default; OpenAI, LM Studio and Ollama also work (see Configuration).
+- **Cloned voices:** a Vast.ai account with credit, its API key, and an SSH key
+  pair. You don't choose the GPU yourself: `configs/config.gpu.yaml` searches
+  for an offer that meets all of these, cheapest first:
+  - at most $0.70/h, including disk;
+  - at least 16 GB of GPU memory and compute capability 8.0 or higher;
+  - a CUDA 13.0 or newer driver;
+  - 80 GB of disk.
+- **Your voice:** a few clean voice clips (see "Reference voice").
 
 ## Quickstart
 
@@ -82,21 +100,31 @@ brew install ffmpeg
 cp .env.example .env
 ```
 
-Fill in `TRANSLATE_API_KEY` (and `VAST_API_KEY` for remote runs) in `.env`.
-The extras: `sep` = RoFormer/demucs separation, `mac` = mlx-whisper,
-`master` = the s6 mastering chain (pedalboard, GPLv3, on by default in
-`config.yaml`; without it set `mix.master.enabled: false`). On Linux drop
-`--extra mac` and use `apt install --no-install-recommends ffmpeg`.
+Put your keys in `.env`: `TRANSLATE_API_KEY` for translation and
+`VAST_API_KEY` for remote runs.
+
+The extras:
+- `sep`: RoFormer/demucs vocal separation.
+- `mac`: mlx-whisper.
+- `master`: the s6 mastering chain. It uses pedalboard (GPLv3) and is on by
+  default in `config.yaml`; without the extra, set `mix.master.enabled: false`.
+- `judge`: offline research judges, not needed for dubbing.
+
+On Linux, drop `--extra mac` and install ffmpeg with
+`apt install --no-install-recommends ffmpeg`.
 
 ```bash
 uv run dubadabidu doctor
 ```
 
-`doctor` checks ffmpeg, devices, imports, the reference clip, the translation
-key and the models the endpoint serves, and (with `VAST_API_KEY`) the SSH key
-and any GPU instance the state file does not track.
+`doctor` checks:
+- ffmpeg and the compute device;
+- the Python packages and the reference clip;
+- the translation key, and that the endpoint serves the configured models;
+- with `VAST_API_KEY` set, the SSH key, plus any GPU instance on your account
+  that dubadabidu isn't tracking.
 
-### 2. Local run — plumbing check, no GPU, no cloning
+### 2. Local run: plumbing check, no GPU, no cloning
 
 Put a video at `input/lesson01.mp4`, then:
 
@@ -104,118 +132,146 @@ Put a video at `input/lesson01.mp4`, then:
 uv run dubadabidu run input/lesson01.mp4 --engine edge --langs en
 ```
 
-This runs every stage with free Microsoft Edge voices. The output is named
-`output/lesson01_multi_EDGE-PLUMBING-ONLY.mp4` on purpose: it validates the
-chain (separation, transcription, translation, fit, mix, mux), not the voice.
+This runs every stage with free Microsoft Edge voices instead of cloning.
+`--engine edge` takes over every language, ru and uk included. The output is
+deliberately named `output/lesson01_multi_EDGE-PLUMBING-ONLY.mp4`: it checks
+the chain (separation, transcription, translation, fitting, mixing, muxing),
+not the voice.
 
-### 3. Remote run — your cloned voice on a Vast.ai GPU
+### 3. Remote run: your cloned voice on a Vast.ai GPU
 
-Create the SSH key the instance is reached with (its `.pub` is attached to
-each instance; any key works, `remote.ssh_key` names it):
+Create an SSH key for the instances. Any ed25519 key works; its `.pub` is
+attached to each instance. `remote.ssh_key` in `configs/config.gpu.yaml` names
+the key file, so point it at yours.
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_runpod   # or any key; set remote.ssh_key
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_dubadabidu
 ```
 
 Transcribe locally, then **hand-review the source text** (`text_src`) in
-`work/lesson01/manifest.json`; one fix there propagates to every language:
+`work/lesson01/manifest.json`. One fix there carries into every language:
 
 ```bash
 uv run dubadabidu run input/lesson01.mp4 --to s2_transcribe
 ```
 
-See what a run would rent, for free (cheapest effective price first; nothing
-is rented):
+See what a run would rent. This is free and rents nothing:
 
 ```bash
 uv run dubadabidu remote offers --overlay config.gpu.yaml
 ```
 
-Translate locally, synthesize on a GPU instance, then mix and mux locally:
+Then run it. Translation runs locally, synthesis and fitting run on the GPU
+instance, and mixing, subtitles and the mux run locally again:
 
 ```bash
 uv run dubadabidu remote run input/lesson01.mp4 --overlay config.gpu.yaml --budget 5
 ```
 
 `--budget` is a hard dollar cap: the instance is destroyed when it is reached.
-Vast has no server-side self-destruct, so three more layers back that up: a
-detached local reaper process, an on-instance watchdog that deletes the
-instance with its own per-instance key, and `remote status`, which exits
-non-zero (and prints the destroy command) for any instance the state file does
-not track. Several videos in one command share one instance. Check that
-nothing is left running:
+Vast.ai has no server-side self-destruct, so three more layers back that cap
+up:
+- a detached local reaper process;
+- an on-instance watchdog that deletes the instance with that instance's own
+  key (your account key never reaches it);
+- `remote status`, which exits non-zero and prints the destroy command for any
+  instance dubadabidu isn't tracking.
+
+Several videos in one command share one instance. Check that nothing is left
+running:
 
 ```bash
 uv run dubadabidu remote status
 ```
 
-Then score the result and fix what it flags:
+Then score the result:
 
 ```bash
 uv run dubadabidu qc input/lesson01.mp4
 ```
 
-Edit flagged segments in the manifest and re-run (`--from s4_synthesize`).
-`dubadabidu evaluate` scores every segment, `dubadabidu review` then builds
-worst-first review pages (`work/<video>/review_<lang>.html`), and
-`dubadabidu verdicts <video> <export.json>` writes your accept/reject calls back.
+Edit the flagged segments in the manifest and re-run with
+`--from s4_synthesize`. For a closer look:
+- `dubadabidu evaluate` scores every segment;
+- `dubadabidu review` builds worst-first review pages
+  (`work/<video>/review_<lang>.html`);
+- `dubadabidu verdicts <video> <export.json>` writes your accept/reject calls
+  back into the manifest.
 
 ## Commands
 
 ```
-dubadabidu doctor                          validate the environment
-dubadabidu run <video...>                  all stages (--from/--to, --langs, --engine edge, --force)
+dubadabidu doctor                          check the environment
+dubadabidu run <video...>                  all stages (--from/--to, --langs, --engine, --force, --keep-going)
 dubadabidu stage <stage> <video...>        one stage
-dubadabidu preamble <video>                s1+s2+reference candidates, then a pause for review
+dubadabidu preamble <video>                s1 + s2 + reference candidates, then a pause for review
 dubadabidu qc | report | evaluate | review <video>
-dubadabidu verdicts <video> <export.json>  ingest review-page verdicts
+dubadabidu verdicts <video> <export.json>  write review-page verdicts back
 dubadabidu batch [video...]                per-video × per-language matrix
 dubadabidu autopilot <video...>            spec-driven accept/fix loop (docs/AUTOPILOT.md)
-dubadabidu refit                           propose qc weights from your ratings (never applies)
-dubadabidu migrate [video...] [--apply]    rewrite pre-text_src work files (dry run by default)
-dubadabidu bakeoff | tune | prep <video>   engine / reference experiments
+dubadabidu refit                           propose qc weights from your ratings (never applies them)
+dubadabidu migrate [video...] [--apply]    rename text_uk → text_src in old work files (dry run by default)
+dubadabidu bakeoff | tune | prep <video>   engine and reference experiments
 dubadabidu remote status | offers | kill | destroy <id> | smoke | setup-check
-dubadabidu remote run | bakeoff | autopilot <video...>
-python -m pipeline.course ...              many videos, one GPU instance (from a clone)
+dubadabidu remote run | bakeoff | autopilot | preamble <video...>
+python -m pipeline.course <dir|videos...>  a whole course on one GPU instance (from a clone)
 python -m pipeline.experiments ...         queue experiments (specs/experiments.yaml) on one instance
 ```
 
-Every command works on a project directory (`config.yaml`, `glossary/`, `ref/`,
-`work/`, `.env`): `--project DIR`, else `$DUBADABIDU_HOME`, else the nearest
-directory above the current one that holds `config.yaml`. `doctor` prints which
-one it used. `python -m dubadabidu` is the same CLI.
+`remote` subcommands:
 
-`remote` flags: `--budget USD`, `--keep-alive` (leave the instance up to debug
-over SSH; the reaper and watchdog still fire at the deadline), `--reuse`
-(attach to that instance).
+| Subcommand | What it does |
+|---|---|
+| `status` | the tracked instance and every instance on the account, with what each bills |
+| `offers` | free: the offers a run would try, cheapest first |
+| `kill` | destroys the tracked instance |
+| `destroy <id>` | destroys an untracked instance (the fix `status` prints) |
+| `smoke` | rents one instance, runs `nvidia-smi`, destroys it |
+| `setup-check` | installs every engine on one instance and reports which ones import |
+
+`remote` flags:
+- `--budget USD`: the hard cap; the default is `remote.budget_usd`.
+- `--keep-alive`: leave the instance up to debug over SSH. The reaper and
+  watchdog still fire at the deadline.
+- `--reuse`: attach to the instance a `--keep-alive` run left behind.
+
+Every command works on a **project directory**, which holds `config.yaml`,
+`glossary/`, `ref/`, `.env` and `work/`. A clone of this repository is one.
+dubadabidu picks the directory in this order:
+1. `--project DIR`;
+2. `$DUBADABIDU_HOME`;
+3. the nearest directory above the current one that holds `config.yaml`.
+
+`doctor` prints which one it used. `python -m dubadabidu` is the same CLI.
 
 ## Configuration
 
-`config.yaml` is the base; overlays are deep-merged over it, left to right.
+`config.yaml` is the base, and overlays are deep-merged over it, left to right.
 `--overlay NAME` looks for NAME in the project root, then `configs/`, then
-`configs/experiments/`, so overlays are named by file name alone:
+`configs/experiments/`, so you can give an overlay's file name alone:
 
 | File | What it sets |
 |---|---|
-| `config.yaml` | everything; defaults for a Mac |
-| `configs/config.gpu.yaml` | the GPU profile: qwen + fast path, takes, the Vast offer search (price cap, CUDA floor, disk), image, budget, runtime cap |
-| `configs/config.deepseek.yaml` | translation via DeepSeek (also forwarded to every pod run) |
+| `config.yaml` | every setting, with defaults for local runs |
+| `configs/config.gpu.yaml` | the GPU profile: engine settings, takes, the voice references, the Vast.ai offer search (price cap, CUDA floor, disk), engine installs, budget, runtime cap |
+| `configs/config.source-ru.yaml` | Russian input (`source_language: ru`) |
+| `configs/config.deepseek.yaml` | translation via DeepSeek; the remote `run`, `autopilot` and `preamble` tasks add it on the instance |
 | `configs/config.gemini.yaml` | translation via Google Gemini's OpenAI-compatible endpoint. Its model id is **unverified**: run `doctor` before using it |
-| `configs/experiments/config.exp.*.yaml` | experiment arms; the record behind FINDINGS.md |
+| `configs/experiments/config.exp.*.yaml` | experiment arms, the record behind `ledger/FINDINGS.md` |
 
 ```bash
 uv run dubadabidu run input/lesson01.mp4 --overlay config.gpu.yaml --overlay config.gemini.yaml
 ```
 
-Every key is validated against `src/dubadabidu/core/config/schema.py`, the
-only place a default lives, so a typo fails
-with its dotted path instead of being silently ignored.
+Every key is checked against `src/dubadabidu/core/config/schema.py`, the only
+place a default lives, so a typo fails with its dotted path instead of being
+ignored.
 
 ### Translation backend
 
-s3 talks to any OpenAI-compatible chat endpoint; the provider is a config
-choice under `translation:`. The key is read from the variable named by
-`translation.api_key_env` (`TRANSLATE_API_KEY`).
+s3 talks to any OpenAI-compatible chat endpoint, configured under
+`translation:`. The key comes from the environment variable that
+`translation.api_key_env` names (`TRANSLATE_API_KEY`).
 
 | Provider | `base_url` | `model` | `response_format` | key |
 |---|---|---|---|---|
@@ -224,33 +280,70 @@ choice under `translation:`. The key is read from the variable named by
 | LM Studio (local) | `http://127.0.0.1:1234/v1` | e.g. `google/gemma-4-e4b` | `json_schema` | any non-empty string |
 | Ollama (local) | `http://localhost:11434/v1` | e.g. `qwen3:32b` | `json_object` | any non-empty string |
 
-`translation.reflect_model` runs only the critic pass of the 3-pass scheme on a
-stronger model. Small local models can drop segments; if you see
-`LLM dropped segments … re-run s3`, lower `translation.batch_size`. For local
-endpoints the transcript context is capped at `translation.max_context_chars`.
-A wrong `response_format` produces errors like
-`'response_format.type' must be 'json_schema' or 'text'`.
+Notes:
+- `translation.reflect_model` runs only the critic pass on a stronger model.
+- Small local models can drop segments. If you see
+  `LLM dropped segments … re-run s3`, lower `translation.batch_size`.
+- For local endpoints, `translation.max_context_chars` caps the transcript
+  context.
+- A wrong `response_format` produces errors like
+  `'response_format.type' must be 'json_schema' or 'text'`.
 
 ### Reference voice
 
-Record 2–4 clean 15–20 s WAV clips (quiet room, no music, natural teaching
-tone; `ref/README.txt` has the checklist), put them in `ref/` (git-ignored) and
-set `tts.reference_wav`. The reference is cloned through Qwen3-TTS's
-speaker-embedding path (`qwen_x_vector_only`). `tts.reference_max_s` trims it:
-quality climbs to ~15 s and then degrades. The reference is a curated asset;
-per-video references measured worse (FINDINGS §2.2).
+Record 2–4 clean clips of your voice, 15–20 s each: a quiet room, no music, a
+natural teaching tone. `ref/README.txt` has the checklist. Put them in `ref/`,
+which git ignores, and set `tts.reference_wav`.
+
+- **Pick one, don't sweep:** `dubadabidu tune` and `dubadabidu prep` help you
+  choose a reference, but the reference is a curated asset. Per-video
+  references measured worse (FINDINGS §2.2).
+- **Length:** `tts.reference_max_s` trims the clip; for Qwen3-TTS, quality
+  climbs up to about 15 s and then degrades.
+
+Each engine clones from something different:
+
+| Engine | Clones from |
+|---|---|
+| Qwen3-TTS (en, fr, de, es) | `tts.reference_wav`, as a speaker embedding only |
+| ZONOS3-Mini (uk) | `tts.reference_wav`, audio only |
+| ESpeech-TTS-1 (ru) | its own sample, **audio plus its exact transcript**, at most 12 s |
+
+ESpeech copies the recording quality and pace of its sample, so it gets its own:
+`tts.engine_reference.espeech` in `configs/config.gpu.yaml` names a WAV under
+`ref/engine/` and its transcript.
+- **Pick a bright clip:** in a blind tie-break a bright 8.9 s clip won 13 of 15
+  against the next best (FINDINGS §2.1w).
+- **Transcribe it exactly:** record your own clip and transcribe it word for
+  word. A transcript that doesn't match the audio corrupts every take. The
+  same applies to `tts.reference_text`, which goes with `tts.reference_wav`.
+
+The GPU profile installs ESpeech and ZONOS3 on the instance. To run either one
+on another machine, point `tts.engine_python.<engine>` at its Python
+interpreter.
 
 ## Cost
 
-Measured on RunPod before the move to Vast.ai, from `ledger/runs.jsonl`: about
-**$1.10–1.22 per hour of video for all 5 languages** (~$0.22 per language),
-plus a fixed bootstrap of a few minutes per instance. Vast bills three things,
-all set per host: $/h while running (GPU plus disk, capped at $0.70), disk $/h
-that continues after a stop until the instance is destroyed, and bandwidth
-$/GB both ways (a fresh bootstrap downloads ~20 GB). `remote offers` shows all
-three; each run's ledger row records them with an estimated bandwidth bill. Translation with DeepSeek costs well under $1 per video. Re-derive
-the number from your own runs instead of quoting it:
-`python -c "from dubadabidu.core.runlog import cost_per_video_hour as c; print(c())"`.
+- **Measured cost:** about **$1.10–1.22 per hour of video for 5 target
+  languages** (~$0.22 per language), plus a few minutes of fixed setup per GPU
+  instance. This comes from `ledger/runs.jsonl` and was measured on the
+  previous GPU provider, before the move to Vast.ai.
+- **What Vast.ai bills,** set by each host:
+  - an hourly price while the instance runs (GPU plus disk, capped at $0.70);
+  - disk by the hour, which continues after a stop until the instance is
+    destroyed;
+  - bandwidth per GB, both ways. A fresh instance downloads about 20 GB.
+
+  `remote offers` shows all three, and each run's ledger row records them with
+  an estimated bandwidth bill.
+- **Translation:** DeepSeek costs well under $1 per video.
+
+Re-derive the number from your own runs instead of quoting it:
+
+```bash
+uv run python -c "from dubadabidu.core.runlog import cost_per_video_hour as c; print(c())"
+```
+
 Always cap a run with `--budget` and check `remote status` afterwards.
 
 ## Development
@@ -263,13 +356,23 @@ uv run pytest -q
 uvx ruff check .
 ```
 
-The code is one package, `src/dubadabidu/`, in layers (cli → workflows →
-lab | infra → review → stages → qc → engines → core); `tests/` mirrors them and
-`tests/test_layers.py` rejects an upward import. `docs/ARCHITECTURE.md` has the
-map, the config rules and the checks that prove a refactor changes no output.
+The code is one package, `src/dubadabidu/`, in layers:
+- cli
+- workflows
+- lab and infra
+- review
+- stages
+- qc
+- engines
+- core
 
-To use a built wheel instead of the clone, install it into any environment
-and point it at a project directory:
+`tests/` mirrors the layers, and `tests/test_layers.py` rejects an import that
+reaches upward. `docs/ARCHITECTURE.md` has the map, the config rules and the
+checks that prove a refactor changes no output. `research/` holds the one-off
+experiments behind FINDINGS and is not shipped.
+
+To use a built wheel instead of the clone, install it into any environment and
+point it at a project directory:
 
 ```bash
 uv build && uv pip install dist/dubadabidu-1.0.0-py3-none-any.whl
@@ -279,46 +382,63 @@ uv build && uv pip install dist/dubadabidu-1.0.0-py3-none-any.whl
 dubadabidu --project ~/dubbing doctor
 ```
 
-After changing a dependency in `pyproject.toml`, run `uv lock` and
-`scripts/export_requirements.sh` (`requirements.txt` is the pod's generated
-Linux export, `+cu130` torch; CI checks it is current).
+After changing a dependency in `pyproject.toml`, run `uv lock` and then
+`scripts/export_requirements.sh`. `requirements.txt` is the generated Linux
+export used on the GPU instance, with `+cu130` torch, and CI checks that it is
+current.
 
-Pinned versions that matter, and why, are commented in `pyproject.toml`
-(`transformers==4.57.3`, `av<19`, torch 2.14.1 from the cu130 index on Linux,
-torchaudio 2.11.1). Glossaries live in `glossary/<source>/<target>.csv`. Measured results and closed questions are in `ledger/FINDINGS.md`; read
-its CLOSED table before spending a pod.
+Pinned versions that matter, and the reasons, are commented in
+`pyproject.toml`:
+- `transformers==4.57.3`;
+- `av<19`;
+- torch 2.14.1 from the cu130 index on Linux;
+- torchaudio 2.11.1.
+
+Glossaries live in `glossary/<source>/<target>.csv`. Measured results and
+closed questions are in `ledger/FINDINGS.md`. Read its CLOSED table before
+paying for a GPU.
 
 ## Roadmap
 
-Open work, in order. Everything else from the earlier planning docs is done
-or closed by evidence (`ledger/FINDINGS.md`, CLOSED table).
+Open work, in order. Everything else from the earlier planning documents is
+done, or closed by evidence (`ledger/FINDINGS.md`, CLOSED table).
 
 **Next**
-- One full ~1 h lesson end-to-end on the pod, all 5 languages
-  (`python -m pipeline.course`, `--reuse --keep-alive`), wall clock and $
-  recorded in `ledger/runs.jsonl`. Re-test `tts.best_of: 2` on it: how often is the
-  shipped take marked unusable?
-- The 20-video batch (~15 min/video of review on worst-first pages), then
-  publish per-language audio (YouTube multi-language audio; `per_language`
-  MP4s as the fallback).
-- Widen `specs/batch.yaml` `policy.langs` from `[en]` to all five (a human edit).
-
-**Planned**
-- Vast.ai validation ladder (docs/MIGRATION_VAST.md §8): `remote status`,
-  `remote offers`, `remote smoke`, the kill-switch drill, `remote setup-check`.
+1. **Validate Vast.ai live** (`docs/MIGRATION_VAST.md` §8), cheapest first:
+   - `remote status` and `remote offers`;
+   - `remote smoke`;
+   - the kill-switch drill;
+   - `remote setup-check`.
+2. **One full ~1 h lesson end-to-end** in all 5 target languages
+   (`python -m pipeline.course`), with wall clock and cost recorded in
+   `ledger/runs.jsonl`.
+   - It is also the first full video for ESpeech (ru) and ZONOS3 (uk). Their
+     takes ran 25–35% longer than the previous voices', so fitting them to the
+     timeline is untested (FINDINGS §2.1u), and a listener should hear the
+     finished tracks.
+   - Re-test `tts.best_of: 2` on it: how often is the shipped take marked
+     unusable?
+3. **The 20-video batch** (~15 min of review per video on worst-first pages),
+   then publish per-language audio: YouTube multi-language audio, with the
+   per-language MP4s as the fallback.
+4. **Widen the batch languages:** change `specs/batch.yaml` `policy.langs` from
+   `[en]` to all five targets. This is a human edit.
 
 **Deferred, each with its trigger**
-- Enhancement / bandwidth pass — 24 kHz dullness audible through real speakers.
-- RVC timbre training — voice-fidelity complaints return at scale.
-- WhisperX re-cut of subtitles to dubbed timing — subtitle-timing complaints.
-- Gradio UI / multi-GPU s4 — a productization decision.
+- Enhancement / bandwidth pass: when 24 kHz dullness is audible through real
+  speakers. For ESpeech, more steps and an EQ were inaudible (FINDINGS §2.1v);
+  the reference clip mattered more (§2.1w).
+- RVC timbre training: when voice-fidelity complaints return at scale.
+- WhisperX re-cut of the subtitles to dubbed timing: when there are
+  subtitle-timing complaints.
+- Gradio UI / multi-GPU s4: if this becomes a product.
 - Cross-model ASR consensus (catches silent omissions) and f0/wer scoring on
-  GPU — FINDINGS §5.
+  the GPU: FINDINGS §5.
 - `pyright --basic` in CI on `src/`.
 
 Comments tagged `PLAN_v0.5 Pn` or `IMPROVEMENT_PLAN Phase X` refer to planning
-docs retired in 1.0.0: `git show d7ffdc6:PLAN_v0.5.md` /
-`git show d7ffdc6:IMPROVEMENT_PLAN.md`.
+documents retired in 1.0.0. Read them with `git show d7ffdc6:PLAN_v0.5.md`
+and `git show d7ffdc6:IMPROVEMENT_PLAN.md`.
 
 ## License
 
@@ -328,12 +448,17 @@ version as a network service, you must offer its source to that service's users.
 
 The licence covers this code only. Model weights and third-party engines keep
 their own licences, and the audio this pipeline produces is not covered by the
-AGPL. See `THIRD_PARTY.md` for the engine stack and its obligations.
+AGPL. `THIRD_PARTY.md` lists the engine stack and its obligations:
 
-- Qwen3-TTS (the cloning engine): Apache-2.0, no watermark.
-- `pedalboard` (s6 mastering) is GPLv3 and kept opt-in (`.[master]`); it only
-  processes audio, so its output is not a derivative.
-- XTTS-v2 (Coqui CPML, non-commercial) and Fish-Speech weights (CC-BY-NC) are
+- Qwen3-TTS (en, fr, de, es): Apache-2.0, no watermark.
+- ESpeech-TTS-1 (ru) and ZONOS3-Mini (uk): the weights are Apache-2.0 and the
+  ZONOS3 code is MIT. `espeak-ng` (GPL) is not installed, because ZONOS3's
+  phonemizer group is opt-in.
+- edge-tts (`--engine edge`, the plumbing check) uses Microsoft's online
+  voices. It is not used for a real dub.
+- `pedalboard` (s6 mastering) is GPLv3 and opt-in (`--extra master`). It only
+  processes audio, so its output is not a derivative work.
+- XTTS-v2 (Coqui CPML, non-commercial) and Fish-Speech (CC-BY-NC weights) are
   deliberately not wired in.
 
 Release history: `CHANGELOG.md`.
