@@ -34,7 +34,9 @@ def test_manifest_looks_like_s2_and_s3_ran(tmp_path: Path) -> None:
     assert u2["text_src"] == "Сьогодні пензлі"
     assert u2["tr"]["en"] == {"text": "Today, brushes", "variants": ["Brushes"]}
     assert man["duration"] == 5.0
-    assert man["tts_overrides"] == {"reference_wav": "/v/me.wav"}
+    # engine_reference emptied: ESpeech's own configured clip is the owner's
+    assert man["tts_overrides"] == {"reference_wav": "/v/me.wav",
+                                    "reference_text": "", "engine_reference": {}}
 
 
 def test_a_resubmit_keeps_unchanged_segments_and_resets_changed_ones(
@@ -161,3 +163,15 @@ def test_a_failing_stage_is_reported_then_raised(tmp_path: Path, monkeypatch) ->
     last = json.loads(sink.getvalue().splitlines()[-1])
     assert last == {**last, "event": "job_failed", "stage": "s4_synthesize",
                     "error": "boom"}
+
+
+def test_a_library_voice_resolves_to_its_sample(tmp_path: Path, monkeypatch) -> None:
+    from dubadabidu.review import voices
+    seen = []
+    monkeypatch.setattr(voices, "resolve", lambda vid, root=".": seen.append(vid)
+                        or {"reference_wav": "/lib/x/sample.wav",
+                            "reference_text": "t", "engine_reference": {}})
+    job = _job(tmp_path, voice={"voice_id": "0123456789abcdef"})
+    man = W.build_manifest(job, 5.0, None)
+    assert seen == ["0123456789abcdef"]
+    assert man["tts_overrides"]["reference_wav"] == "/lib/x/sample.wav"

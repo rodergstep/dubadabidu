@@ -10,6 +10,16 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
 ## [Unreleased]
 
 ### Added
+- A consent-gated voice library (`review/voices.py`, `dubadabidu voices`,
+  `/v1/voices`): a voice is stored only when Whisper hears the speaker read a
+  consent statement naming themselves and ECAPA matches that recording to the
+  sample. Jobs use it by `voice.voice_id`; the recordings' hashes are
+  re-checked on every dub.
+
+### Fixed
+- A job or voice with its own reference clip now empties
+  `tts.engine_reference`, so ESpeech no longer clones the project owner's
+  configured clip instead of the requested voice.
 - `dubadabidu serve`: a local HTTP API shaped like ElevenLabs' dubbing API
   (`POST /v1/dubbing`, status, `audio/{lang}`, `transcript/{lang}`, plus
   `result` and `events`) over dub jobs. One dub at a time, each in its own

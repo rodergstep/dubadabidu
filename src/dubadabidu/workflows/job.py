@@ -35,6 +35,7 @@ from typing import IO
 from dubadabidu.core import manifest as M
 from dubadabidu.core.config.schema import Config, derive
 from dubadabidu.core.job import Job
+from dubadabidu.review import voices
 from dubadabidu.stages import (s1_extract, s4_synthesize, s5_fit, s6_mix,
                                s7_subtitles, s8_mux)
 
@@ -119,10 +120,22 @@ def build_manifest(job: Job, duration: float, old: dict | None) -> dict:
     man: dict = {"video": job.source.media, "duration": duration,
                  "stages": {"s2": "done", **{f"s3_{l}": "done" for l in job.langs}},
                  "utterances": utterances, "job_id": job.job_id}
-    overrides = {k: v for k, v in job.voice.model_dump().items() if v}
+    overrides = voice_overrides(job)
     if overrides:
         man["tts_overrides"] = overrides
     return man
+
+
+def voice_overrides(job: Job, root: Path | str = ".") -> dict:
+    """The job's voice as manifest tts_overrides. Both forms empty
+    engine_reference: an engine with its own configured clip (ESpeech, in
+    config.gpu.yaml) would otherwise speak in the project owner's voice."""
+    v = job.voice
+    if v.voice_id:
+        return voices.resolve(v.voice_id, root)
+    if v.reference_wav:
+        return voices.own_reference_overrides(v.reference_wav, v.reference_text)
+    return {}
 
 
 def job_config(cfg: Config, job: Job) -> Config:

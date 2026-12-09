@@ -102,3 +102,8 @@ def test_load_reports_an_unreadable_file(tmp_path: Path) -> None:
     p.write_text("{not json", encoding="utf-8")
     with pytest.raises(J.JobError, match="cannot read"):
         J.load(p)
+
+
+def test_a_voice_comes_from_the_library_or_a_clip_not_both() -> None:
+    msg = bad(lambda d: d.update(voice={"voice_id": "abc", "reference_wav": "/x.wav"}))
+    assert "not both" in msg

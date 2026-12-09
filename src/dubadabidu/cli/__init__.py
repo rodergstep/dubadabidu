@@ -10,6 +10,7 @@
   dubadabidu report input/a.mp4              # per-language fit/QC summary table
   dubadabidu dub job.json --events -         # voice approved text (core/job.py)
   dubadabidu serve [--port 8765]             # local ElevenLabs-shaped API (cli/server.py)
+  dubadabidu voices list|add|rm|statement    # consent-gated voice library
 """
 from __future__ import annotations
 import logging, subprocess, sys
@@ -84,6 +85,8 @@ def main() -> None:
     if a.cmd == "refit":  # M4: propose qc.eval.weights from accumulated ratings
         from dubadabidu.review import refit
         sys.exit(refit.run(cfg, langs))
+    if a.cmd == "voices":  # the consent-gated voice library (review/voices.py)
+        sys.exit(voices_cmd(cfg, a.rest, ap))
     if a.cmd == "serve":  # the ElevenLabs-shaped local API (cli/server.py)
         from dubadabidu.cli.server import serve
         child = [sys.executable, "-m", "dubadabidu", "--project", str(project.root),
@@ -268,6 +271,40 @@ def main() -> None:
         logging.info("=== %s done ===", v)
     if failed:
         sys.exit(f"{len(failed)} video(s) failed: {', '.join(failed)}")
+
+
+def voices_cmd(cfg, rest: list[str], ap) -> int:
+    """voices list | statement <name> <lang> | add <request.json> | rm <id>.
+    Prints JSON on stdout. `add` exits 2 with {"rejected": [...]} when the
+    consent gate refuses."""
+    import json
+    from dubadabidu.review import voices
+    task = rest[0] if rest else "list"
+    if task == "list":
+        print(json.dumps({"voices": voices.all_voices()}, ensure_ascii=False, indent=2))
+        return 0
+    if task == "statement" and len(rest) == 3:
+        print(voices.statement(rest[1], rest[2]))
+        return 0
+    if task == "add" and len(rest) == 2:
+        from pydantic import ValidationError
+        try:
+            req = voices.VoiceRequest.model_validate_json(
+                Path(rest[1]).read_text(encoding="utf-8"))
+        except (OSError, ValidationError) as e:
+            print(json.dumps({"rejected": [str(e)]}, ensure_ascii=False))
+            return 2
+        try:
+            rec = voices.add(cfg, req)
+        except voices.Rejected as e:
+            print(json.dumps({"rejected": e.reasons}, ensure_ascii=False))
+            return 2
+        print(json.dumps(rec, ensure_ascii=False, indent=2))
+        return 0
+    if task in ("rm", "remove") and len(rest) == 2:
+        return 0 if voices.remove(rest[1]) else 1
+    ap.error("voices list | statement <name> <lang> | add <request.json> | rm <id>")
+    return 2
 
 
 if __name__ == "__main__":

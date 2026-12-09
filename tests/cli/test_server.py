@@ -22,6 +22,18 @@ KEY = "test-key"
 FAKE_DUB = r'''
 import json, sys, time
 from pathlib import Path
+if sys.argv[1] == "voices":
+    req = json.loads(Path(sys.argv[3]).read_text())
+    if req["name"] == "Bad":
+        print(json.dumps({"rejected": ["does not read the statement"]}))
+        sys.exit(2)
+    d = Path("voices") / "0123456789abcdef"
+    d.mkdir(parents=True)
+    rec = {"voice_id": "0123456789abcdef", "name": req["name"],
+           "created_at": "1"}
+    (d / "voice.json").write_text(json.dumps(rec))
+    print(json.dumps(rec))
+    sys.exit(0)
 job_path, events = sys.argv[2], sys.argv[4]
 job = json.loads(Path(job_path).read_text())
 def ev(**e):
@@ -45,6 +57,7 @@ ev(event="job_done", result=str(out / "result.json"), needs_review=0)
 
 @pytest.fixture
 def api(tmp_path: Path, monkeypatch):
+    monkeypatch.chdir(tmp_path)          # the server runs in the project root
     fake = tmp_path / "fake_dub.py"
     fake.write_text(FAKE_DUB, encoding="utf-8")
     monkeypatch.setattr(S, "_probe", lambda media: {"content_type": "audio",
@@ -213,3 +226,38 @@ def test_the_api_key_is_generated_once_and_private(tmp_path: Path) -> None:
     assert S.api_key(tmp_path, {}) == k1
     assert (tmp_path / ".api_key").stat().st_mode & 0o077 == 0
     assert S.api_key(tmp_path, {S.KEY_ENV: "from-env"}) == "from-env"
+
+
+def _voice_req(tmp: Path, name: str = "Olena") -> dict:
+    for f in ("s.wav", "c.wav"):
+        (tmp / f).write_bytes(b"x")
+    return {"name": name, "language": "uk", "sample": str(tmp / "s.wav"),
+            "sample_text": "текст", "consent": str(tmp / "c.wav")}
+
+
+def test_voices_add_list_use_and_delete(api) -> None:
+    base, tmp = api
+    code, body, _ = call(base, "GET", "/v1/voices/statement?name=Olena&language=uk")
+    assert code == 200 and "Olena" in json.loads(body)["text"]
+    code, body, _ = call(base, "POST", "/v1/voices/add", _voice_req(tmp))
+    assert code == 200, body
+    vid = json.loads(body)["voice_id"]
+    assert [v["voice_id"] for v in json.loads(call(base, "GET", "/v1/voices")[1])
+            ["voices"]] == [vid]
+    assert call(base, "GET", f"/v1/voices/{vid}")[0] == 200
+
+    j = job(tmp)
+    j["voice"] = {"voice_id": vid}
+    assert call(base, "POST", "/v1/dubbing", j)[0] == 200
+    assert call(base, "DELETE", f"/v1/voices/{vid}")[0] == 200
+    assert call(base, "GET", f"/v1/voices/{vid}")[0] == 404
+    code, body, _ = call(base, "POST", "/v1/dubbing", j)
+    assert code == 422 and b"not in the library" in body
+
+
+def test_a_refused_consent_is_a_422_with_reasons(api) -> None:
+    base, tmp = api
+    code, body, _ = call(base, "POST", "/v1/voices/add", _voice_req(tmp, "Bad"))
+    assert code == 422
+    assert json.loads(body)["detail"] == {"status": "consent_rejected",
+                                          "reasons": ["does not read the statement"]}
