@@ -163,19 +163,21 @@ ENGINE_PYTHON = {"espeech": "/root/venvs/espeech/bin/python",
 
 
 def engine_install_cmd(remote: str, engine: str, snippet: str) -> str:
-    """Install `engine` into the MAIN venv.
+    """Run `engine`'s engine_setup snippet with the MAIN venv active.
 
-    It used to get its own venvs/<engine>, because four engines had colliding
-    pins. Three are gone and chatterbox took its torch pin with it, and the
-    surviving constraint sets agree: faster-qwen3-tts wants torch>=2.5.1 (the
-    base has 2.6.0), qwen-tts pins transformers==4.57.3 which nothing in the qc
-    stack requires, and huggingface-hub<1.0 satisfies speechbrain>=0.8 and
-    faster-whisper>=0.21. Isolation was therefore costing a SECOND ~2.5 GB torch
-    download on every fresh pod — the largest single item in the bootstrap — to
-    prevent a collision that can no longer happen.
+    qwen installs into the main venv. It used to get its own venvs/<engine>,
+    because four engines had colliding pins. Three are gone and chatterbox
+    took its torch pin with it, and the surviving constraint sets agree:
+    faster-qwen3-tts wants torch>=2.5.1 (the base has 2.6.0), qwen-tts pins
+    transformers==4.57.3 which nothing in the qc stack requires, and
+    huggingface-hub<1.0 satisfies speechbrain>=0.8 and faster-whisper>=0.21.
+    Isolation was therefore costing a SECOND ~2.5 GB torch download on every
+    fresh pod — the largest single item in the bootstrap — to prevent a
+    collision that can no longer happen.
 
-    If a second cloning engine returns, revert rather than reinvent: the venv
-    machinery (engine_client, engine_worker, the worker pool) is in git."""
+    ESpeech and ZONOS3 (2026-12-09) do not fit the main venv's pins: their
+    snippets create their own environments, and engines/tts/worker.py drives
+    each one as a persistent worker process (FINDINGS §2.1u)."""
     # PIP_CONSTRAINT pins the setuptools pip uses to BUILD wheels. Measured
     # 2026-07-30: CosyVoice's requirements include a source dist whose setup.py
     # does `import pkg_resources`, which current setuptools no longer ships, so

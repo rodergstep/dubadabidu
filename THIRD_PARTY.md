@@ -1,10 +1,21 @@
-# Third-party TTS engines (bake-off candidates)
+# Third-party TTS engines
 
-Everything installs into ONE venv (`.venv`). Per-engine venvs existed while
+Three engines clone the voice, one per language group:
+
+| engine | languages | where it runs |
+|---|---|---|
+| Qwen3-TTS 1.7B (+ faster-qwen3-tts) | en, fr, de, es | the main venv (`.venv`) |
+| ESpeech-TTS-1 RL-V2 | ru | its own environment, behind a worker process |
+| ZONOS3-Mini | uk | its own environment, behind a worker process |
+
+edge-tts (`--engine edge`) is the free, non-cloning plumbing check.
+
+Qwen and everything else share ONE venv. Per-engine venvs once existed because
 four engines had colliding pins — chatterbox hard-pinned torch 2.6.0 + numpy<2,
-voxcpm wanted its own torch, cosyvoice needed setuptools<80 and a `.pth` hack —
-and isolation made those collisions structurally impossible. Three engines are
-gone and chatterbox took its pin with it (2026-08-02), and the surviving
+voxcpm wanted its own torch, cosyvoice needed setuptools<80 and a `.pth` hack.
+Those three engines are gone, and chatterbox took its pin with it (2026-08-02).
+ESpeech and ZONOS3 (2026-12-09) cannot share the main venv's pins, so they run
+in their own environments instead (see their section below). The main venv's
 constraint sets agree:
 
 | package | qwen needs | locked in uv.lock |
@@ -13,7 +24,7 @@ constraint sets agree:
 | transformers | `==4.57.3` (qwen-tts) | `4.57.3` (declared in pyproject) |
 | huggingface-hub | `>=0.36,<1.0` | `>=0.36,<1.0` (declared in pyproject) |
 
-### The stack (current as of v0.5, 2026-11-19)
+### The main venv's stack
 
 - **torch 2.14.1 / torchaudio 2.11.1**, declared in `pyproject.toml` and pinned
   in `uv.lock`. On Linux torch resolves from the **cu130** index
@@ -22,7 +33,7 @@ constraint sets agree:
   both platforms. But "py3-none" is not CUDA-agnostic: the Linux wheel links
   `libcudart.so.13`, and no cu12x build of 2.11.1 exists (the pytorch indexes
   carry cu12x torchaudio only up to 2.11.0). So Linux torch must be cu13x; a
-  cu126 torch failed `import torchaudio` on a pod (2026-11-25). 2.15 exists only
+  cu126 torch failed `import torchaudio` on a GPU instance (2026-11-25). 2.15 exists only
   as cu132 (13.2 drivers). torchaudio cannot be dropped (speechbrain, distillmos,
   audiobox-aesthetics and Qwen3-TTS import it); the repo's own only call is
   `functional.resample`.
@@ -31,7 +42,8 @@ constraint sets agree:
   History: a default-scheduled host once had a CUDA 12.4 driver, which is why
   torch sat at 2.6.0 until 2026-08-02; the filter fixed the HOST, not the pin.
 - **The GPU instance installs the lock** (`uv sync --frozen` in `REMOTE_SETUP`),
-  then qwen from `remote.engine_setup`.
+  then each engine's `remote.engine_setup` snippet: qwen into the main venv,
+  ESpeech and ZONOS3 into their own environments.
 - Kept from the 2.6 era, still true: qc reads audio via **soundfile**, never
   `torchaudio.load` (it delegates to torchcodec from 2.9; a static test forbids
   it), and ECAPA + Distill-MOS scores are bit-identical across 2.6, 2.11 and
@@ -39,14 +51,10 @@ constraint sets agree:
   similarity, MOS and the resampled waveforms all equal to the bit), so
   historical scorecards stay comparable.
 
-If a second cloning engine returns, revert the one-venv commit rather than
-reinventing isolation: `engine_client.py`, `engine_worker.py` and the worker pool
-are in git.
-
-**PINNED 2026-07-31.** `config.gpu.yaml` (and `docker/Dockerfile`; a test keeps
-them equal) checks out qwen at a fixed SHA and installs `faster-qwen3-tts==0.3.2`,
-so a bake-off verdict is reproducible. These repos move fast and their inference
-APIs drift; `pipeline/tts_engine.py` targets the APIs noted here.
+**PINNED 2026-07-31.** `config.gpu.yaml` checks out qwen at a fixed SHA and
+installs `faster-qwen3-tts==0.3.2`, so a bake-off verdict is reproducible. These
+repos move fast and their inference APIs drift; `engines/tts/qwen.py` targets
+the APIs noted here.
 
 ## Removed engines — cosyvoice, voxcpm, indextts, chatterbox
 
@@ -66,7 +74,7 @@ the validated-but-unused install recipe: `git show <this commit>^:THIRD_PARTY.md
   never validated on any other engine.
 - **CosyVoice 2/3** — installed and imported cleanly after six attempts at the
   build recipe, then never produced a single take in seven runs. Removed because
-  three working engines existed and it had consumed more pod time than all of
+  three working engines existed and it had consumed more GPU time than all of
   them combined.
 - **IndexTTS-2** — the best measured mos on the roster (2.739 with per-segment
   emotion transfer, vs qwen+fast's 2.112). Removed anyway: en/zh ONLY, so it
@@ -75,7 +83,7 @@ the validated-but-unused install recipe: `git show <this commit>^:THIRD_PARTY.md
   acceleration for IndexTTS-2's GPT and is a vLLM server rather than a library,
   and [Faster IndexTTS-2](https://arxiv.org/html/2607.21042v1) (TensorRT-LLM) is
   a paper, not a package. Its `emotion_from_source` machinery
-  (`with_source_emotion`, the `emo/` slice cutter, the pod-side pre-cut) went
+  (`with_source_emotion`, the `emo/` slice cutter, the GPU-side pre-cut) went
   with it — that was IndexTTS-2-only. CAVEAT: the measured "+0.346 mos from
   emotion transfer" was never actually verified, because `seg/indextts/` and
   `seg/indextts+emo/` turned out to hold identical files. Emotion transfer may
@@ -88,11 +96,12 @@ the validated-but-unused install recipe: `git show <this commit>^:THIRD_PARTY.md
   qwen+fast before the cut. If cloned-voice identity later looks weak, this
   removal is the first thing to revisit.
 
-## Qwen3-TTS — 10 languages incl. all 5 targets, 3 s clone (Apache-2.0)
+## Qwen3-TTS — en, fr, de, es; 3 s clone (Apache-2.0)
 
 Alibaba's open-weights TTS (0.6B/1.7B), ~4 GB VRAM, released 2026-01-22.
-git-clone install. Covers en/de/fr/es/ru (+ zh/ja/ko/
-pt/it). Ukrainian is not a supported language, so:
+git-clone install. Covers en/de/fr/es/ru (+ zh/ja/ko/pt/it); since 2026-12-09
+Russian is routed to ESpeech instead. Ukrainian is not a supported language,
+and the reference clip is Ukrainian, so:
 - **x_vector_only_mode** (`tts.qwen_x_vector_only: true`, default) clones from
   the reference's speaker embedding ALONE — no ref transcript, the UA-ref path.
   Full clone (ref audio + `reference_text`) is opt-in for a target-lang ref.
@@ -171,7 +180,7 @@ becomes genuinely compute-bound, which REOPENS 0.6B vs 1.7B (0.6B scored mos
 Not adopted: [vLLM-Omni](https://vllm.ai/blog/2026-06-23-vllm-omni-tts) serves
 Qwen3-TTS with continuous batching, which suits our throughput-bound workload
 (~1200 independent generations per video-hour), but it is a server architecture
-and would mean rewriting `engine_client`. Its Code2Wav stage also still
+and would mean rewriting the qwen adapter around a client. Its Code2Wav stage also still
 serializes per request upstream (vllm-omni#3163).
 
 ## ESpeech-TTS-1 (ru) and ZONOS3-Mini (uk) — blind-test winners, 2026-12-09
@@ -181,40 +190,47 @@ production qwen on Russian 16/20 and was never marked unusable; ZONOS3 beat
 edge-tts on Ukrainian 19/19. The language table routes ru -> `espeech` and
 uk -> `zonos3`; `tts.engine_by_lang` or `--engine` still override it.
 
-Neither fits the main venv, so each lives in its OWN environment on the pod and
-runs as one persistent worker process (`engines/tts/worker.py`, workers in
+Neither fits the main venv, so each lives in its OWN environment and runs as
+one persistent worker process (`engines/tts/worker.py`, workers in
 `engines/tts/workers/`): the model loads once, each take is one JSON line each
-way. `remote.engine_setup.{espeech,zonos3}` installs them:
+way, and audio is resampled to `tts.sample_rate`. On the GPU instance
+`remote.engine_setup.{espeech,zonos3}` installs them:
 
 - **ESpeech-TTS-1 RL-V2** (`ESpeech/ESpeech-TTS-1_RL-V2`, F5-TTS) — Apache-2.0.
-  `/root/venvs/espeech`, `f5-tts==1.2.0`. Clones from the reference audio AND
-  its transcript (`tts.reference_text`), reference <= 12 s. Always reads
-  RUAccent's stress marks in its own "+" notation.
+  `/root/venvs/espeech`, `f5-tts==1.2.0`. Clones from a reference clip AND its
+  exact transcript, at most 12 s: its own sample from
+  `tts.engine_reference.espeech` (FINDINGS §2.1w), else `tts.reference_wav` +
+  `tts.reference_text`. Always reads RUAccent's stress marks in its own "+"
+  notation.
 - **ZONOS3-Mini** (`Zyphra/ZONOS3-Mini`, 0.9B) — weights Apache-2.0, runtime
   repo MIT. `/root/zonos3`, a uv-locked checkout pinned at 77a3baf; ~9 GB of
-  weights on first use. Clones from audio alone. `espeak-ng` (GPL) is NOT
-  installed: its phonemizer group is opt-in.
+  weights on first use. Clones from `tts.reference_wav` alone. Its install
+  asserts CUDA. `espeak-ng` (GPL) is NOT installed: its phonemizer group is
+  opt-in.
 
-Neither runs on a Mac; `--engine edge` is the local fixture path.
+Off the GPU instance, `tts.engine_python.<engine>` points at a local install's
+interpreter (ESpeech has run on a Mac on MPS, FINDINGS §2.1u); without one the
+engine reports itself not installed, and `--engine edge` is the local plumbing
+check.
 
 ## Running the bake-off
 
 ```bash
 # translations must exist first (s3)
 dubadabidu bakeoff input/sketch60/sketch60.mp4 --langs en --overlay config.gpu.yaml
-dubadabidu remote bakeoff input/sketch60/sketch60.mp4 --langs en   # on a pod
+dubadabidu remote bakeoff input/sketch60/sketch60.mp4 --langs en   # on a Vast.ai GPU instance
 ```
 
 On a GPU instance, `remote.engine_setup` (config.gpu.yaml) installs each engine in
-`bakeoff.engines` into the main venv first; an engine whose snippet is empty or
-fails is reported unavailable and skipped. Writes
+`bakeoff.engines` first; an engine whose snippet is empty or fails is reported
+unavailable and skipped. Writes
 `work/<video>/bakeoff/bakeoff_<lang>.md` (scorecard + ADOPT/keep verdict vs
 `bakeoff.incumbent`) and `bakeoff_<lang>.html` (side by side + the real UA slice,
 for the ear). A non-default checkpoint gets its own row (`+m:<name>`).
 
-## License hygiene (unchanged)
+## License hygiene
 
 Qwen3-TTS is Apache-2.0; faster-qwen3-tts is MIT (commercial OK). ESpeech-TTS-1
-and ZONOS3-Mini weights are Apache-2.0.
+and ZONOS3-Mini weights are Apache-2.0; the ZONOS3 runtime repo is MIT.
 XTTS-v2 (CPML) and Fish-Speech weights (CC-BY-NC) stay OUT. Verify any new
 candidate's license before first use.
