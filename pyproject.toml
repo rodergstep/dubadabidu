@@ -127,8 +127,9 @@ packages = [
 ]
 
 [tool.setuptools.package-data]
-# the s3 prompt templates, read with importlib.resources
-dubadabidu = ["prompts/*.md"]
+# the s3 prompt templates, read with importlib.resources; the TTS worker scripts,
+# which engines/tts/worker.py starts by path in each engine's own environment
+dubadabidu = ["prompts/*.md", "engines/tts/workers/*.py"]
 
 [tool.pytest.ini_options]
 # CI runs pytest without installing the project

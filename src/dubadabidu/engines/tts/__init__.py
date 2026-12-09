@@ -33,7 +33,8 @@ Per-language routing: tts.engine_by_lang maps a language to an engine, then
 the language table's forced engine applies (ru -> espeech, uk -> zonos3,
 core/languages.py),
 then tts.engine (manifest.resolve_engine). The winning assignment
-is decided by the bake-off (qc/bakeoff.py), not by reputation.
+is decided by the bake-off (lab/bakeoff/) and the blind tests, not by
+reputation.
 """
 from __future__ import annotations
 

@@ -17,7 +17,8 @@ infra        the remote GPU lifecycle (infra/remote/)
 review       human-facing pages and verdict ingestion, refit
 stages       s1_extract … s8_mux, one module per stage
 qc           metrics, back-transcription, take selection, evaluation
-engines      asr, llm (the chat client), tts/ (qwen, edge)
+engines      asr, llm (the chat client), tts/ (qwen, edge, and the worker
+             client for espeech and zonos3)
 core         config, manifest, languages, project root, ledger paths, logic
 ```
 
@@ -38,7 +39,9 @@ exceptions is empty.
 | `configs/` | provider and profile overlays (`config.gpu.yaml`, `config.deepseek.yaml`, …) |
 | `configs/experiments/` | experiment arms (`config.exp.*.yaml`) |
 | `ledger/` | the evidence: `FINDINGS.md`, `runs.jsonl`, ratings, comparisons, judge validation, the stress lexicon. Append-only by convention; code reaches it through `core/ledger.py` |
-| `specs/` | `experiments.yaml` (the experiment queue), autopilot specs |
+| `specs/` | `experiments.yaml` (the experiment queue), `batch.yaml` (the autopilot batch spec) |
+| `ref/` | reference voice clips; `ref/engine/` holds per-engine samples (`tts.engine_reference`) |
+| `work/<video>/` | everything a run writes: manifest, audio, subtitles, reports, bake-offs |
 | `glossary/<source>/<target>.csv` | translation glossaries |
 | `src/dubadabidu/prompts/` | the s3 prompt templates (package data) |
 | `pipeline/`, `qc/` (root) | clone-only shims so `python -m pipeline.course` and `python -m qc.blind` keep working; not in the wheel |
@@ -76,6 +79,32 @@ schema comes back.
 `core/languages.py` has one row per language: prompt name, Whisper code, Qwen
 name, edge voice, subtitle tag, roles, forced engine, glossary lead-in, stress
 marking. Adding a language is one row, plus a glossary file if wanted.
+
+## TTS engines (`engines/tts/`)
+
+Every take, first synthesis in s4 and the s5 retries alike, goes through
+`synthesize()` in `engines/tts/__init__.py`, so caching and device handling live
+in one place. The engine for a language is, in order of precedence:
+`tts.engine_by_lang`, then the language table's forced engine (ru → `espeech`,
+uk → `zonos3`), then `tts.engine` (`qwen`, which serves en, fr, de and es).
+
+| Module | Engine | Runs |
+|---|---|---|
+| `qwen.py` | Qwen3-TTS 1.7B, through faster-qwen3-tts on CUDA | in-process, main venv |
+| `edge.py` | edge-tts: free, no cloning, the local plumbing check | in-process, main venv |
+| `worker.py` + `workers/espeech.py` | ESpeech-TTS-1 RL-V2 (F5-TTS) | its own environment |
+| `worker.py` + `workers/zonos3.py` | ZONOS3-Mini | its own environment |
+
+ESpeech and ZONOS3 cannot share the main venv's pins, so `worker.py` starts each
+as one persistent process in its own environment: the model loads once, and
+every take is one JSON line each way (`workers/_protocol.py`). The scripts in
+`workers/` run as plain scripts inside that environment and import nothing from
+`dubadabidu`, which is not installed there. The interpreter is the GPU
+instance's path from `worker.SPECS` (installed by `remote.engine_setup`), unless
+`tts.engine_python.<engine>` points somewhere else, such as a local install.
+Worker audio is resampled to `tts.sample_rate`, so nothing downstream can tell
+the engines apart. An engine that clones better from a different clip than
+`tts.reference_wav` gets its own under `tts.engine_reference.<engine>`.
 
 ## Remote GPU (`infra/remote/`)
 
