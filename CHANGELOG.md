@@ -14,9 +14,14 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   and the `config.source-ru.yaml` overlay. The translation prompts, the terms
   extraction, the shortening step and the adequacy judge name the configured
   source instead of assuming Ukrainian.
-- Ukrainian as a target language: voiced by edge-tts `uk-UA-OstapNeural` via
-  `tts.engine_by_lang: {uk: edge}`. qwen's Ukrainian (language `Auto`; Qwen3-TTS
-  lists no Ukrainian) was unusable by ear (FINDINGS §2.4).
+- Open cloning voices for Russian and Ukrainian, the blind-test winners
+  (FINDINGS §2.1u): ru is voiced by ESpeech-TTS-1, which reads RUAccent stress
+  marks (picked best in 16/20 against qwen and ZONOS3), and uk, new as a target
+  language, by ZONOS3-Mini (19/19 over edge-tts). Both run as persistent worker processes in their own
+  environments (`engines/tts/worker.py`), installed on the GPU instance by
+  `remote.engine_setup`. `tts.engine_reference` gives an engine its own voice
+  sample (ESpeech clones from a separate clip and its transcript, §2.1w), and
+  `tts.engine_python` runs an engine off the GPU instance.
 - A video is never dubbed into its own language.
 - `dubadabidu migrate [video...] [--apply]` rewrites manifests, `refs.json` and
   `terms_*.json` that still use `text_uk` / `uk`. Dry run by default; never
@@ -41,21 +46,24 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   block is `remote:` (was `runpod:`), with the offer search under
   `remote.vast:`; the key is `VAST_API_KEY` (was `RUNPOD_API_KEY`). Offers are
   filtered to `dph_total` <= `remote.max_price_per_hr` (GPU + 80 GB disk,
-  capped at $0.70 by the schema), a CUDA 13.0 driver, 80 GB of free disk,
-  direct SSH and a bandwidth price cap, then ranked by effective $/h
-  including the expected bandwidth bill. The state file is
-  `work/.remote_active.json` and records the provider and the deadline.
+  capped at $0.70 by the schema), a CUDA 13.0 driver, compute capability 8.0
+  or higher, 80 GB of free disk, direct SSH and a bandwidth price cap, then
+  ranked by effective $/h including the expected bandwidth bill. The state
+  file is `work/.remote_active.json` and records the provider and the
+  deadline. The SSH key is `~/.ssh/id_ed25519` unless `remote.ssh_key` names
+  another.
 - torch 2.11.0 → 2.14.1 and torchaudio 2.11.0 → 2.11.1. torchaudio is no longer
   version-locked to torch, but its Linux wheel is a CUDA 13 build, so Linux
-  torch now comes from the cu130 index and `runpod.min_cuda_version` rises from
-  12.8 to 13.0. ECAPA and Distill-MOS scores are bit-identical to 2.11 on CPU;
-  CUDA graphs (faster-qwen3-tts) and the CUDA qc metrics were checked on a pod.
+  torch now comes from the cu130 index and the GPU driver floor rises from
+  CUDA 12.8 to 13.0 (`remote.vast.min_cuda`). ECAPA and Distill-MOS scores are
+  bit-identical to 2.11 on CPU; CUDA graphs (faster-qwen3-tts) and the CUDA qc
+  metrics were checked on a GPU.
   The lock moves only torch, torchaudio, torchvision, triton and the CUDA
   runtime wheels (nvidia-*-cu12 → their CUDA 13 counterparts).
 - Restructured into one package, `src/dubadabidu/`, in layers (cli, workflows,
   lab, infra, review, stages, qc, engines, core); `tests/test_layers.py`
   rejects upward imports. No output changes: manifests, audio, subtitles, QC
-  scores, cache keys, prompts and pod-side commands are byte-identical, checked
+  scores, cache keys, prompts and GPU-side commands are byte-identical, checked
   by the neutrality harness and golden tests added for the purpose. `dub.py`
   is now `dubadabidu.cli`; the research tools moved to `research/`.
 - Files moved; every reference was updated, and `--overlay` still takes a bare
@@ -65,15 +73,17 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   and `MIGRATION_VAST.md` to `docs/`; the prompts into the package.
 - Config is a typed, frozen object read by attribute; the schema is the only
   place a default lives (each code default that disagreed was resolved as
-  recorded in `docs/ARCHITECTURE_PLAN.md` §3.3). The RunPod defaults moved into the schema, so
-  `remote status`/`kill` and doctor read the same values without the gpu
-  overlay. A partial `runpod:` block in an overlay now validates.
-- The remote code is split by concern under `infra/remote/`, with RunPod behind
-  a `Provider` protocol; the lifecycle is pinned by eight recorded scenarios.
+  recorded in `docs/ARCHITECTURE_PLAN.md` §3.3). The remote defaults live in
+  the schema too, so `remote status`/`kill` and doctor read the same values
+  without the gpu overlay, and a partial `remote:` block in an overlay
+  validates.
+- The remote code is split by concern under `infra/remote/`, with the
+  provider behind a `Provider` protocol (Vast.ai implements it); the
+  lifecycle is pinned by recorded scenarios.
 - One language table (`core/languages.py`) replaces four per-language tables.
-- uk → edge is a property of the language table, no longer a line in
-  `config.yaml`, so an overlay cannot drop it by replacing
-  `tts.engine_by_lang`. An explicit `engine_by_lang` entry still wins, and a
+- Per-language engine routing (ru → espeech, uk → zonos3) is a property of the
+  language table, not a line in `config.yaml`, so an overlay cannot drop it by
+  replacing `tts.engine_by_lang`. An explicit `engine_by_lang` entry still wins, and a
   bake-off still measures the engine it names on every language.
 - The manifest transcript field is `text_src` (was `text_uk`). Manifests,
   `refs.json` and cached `terms_<lang>.json` written before are renamed on
@@ -82,7 +92,7 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   reads only the source language's glossary.
 - Edge output keeps the `_EDGE-PLUMBING-ONLY` name and the review banner only
   when edge stands in for the configured engine; a language routed to edge on
-  purpose (uk) is the real dub. Verdict ingestion still refuses every edge
+  purpose (`tts.engine_by_lang`) is the real dub. Verdict ingestion still refuses every edge
   language.
 - `lab/bakeoff.py` (824 lines) is a package, `lab/bakeoff/`: `variants`
   (incumbent, gate, row keys, grids), `scoring`, `tuning` (tune-lite),

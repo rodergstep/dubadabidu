@@ -17,10 +17,6 @@ log = logging.getLogger("dubadabidu.remote")
 
 
 STATE_FILE = Path("work/.remote_active.json")
-# Written by the RunPod code this project used until 2026-12-09. Never read
-# for termination (no RunPod client exists any more); `remote status` and
-# doctor only warn while it is present, since its pod may still be billing.
-RUNPOD_STATE_FILE = Path("work/.runpod_active.json")
 
 State = dict[str, object]
 
