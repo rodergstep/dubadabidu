@@ -66,9 +66,17 @@ class Translation(_Block):
     lang_workers: int | None = None
 
 
+EngineName = Literal["qwen", "edge", "espeech", "zonos3"]
+
+
+class EngineReference(_Block):
+    wav: str
+    text: str = ""   # exactly what `wav` says; engines that clone from both need it
+
+
 class Tts(_Block):
-    engine: Literal["qwen", "edge"]
-    engine_by_lang: dict[str, Literal["qwen", "edge"]] = Field(default_factory=dict)
+    engine: EngineName
+    engine_by_lang: dict[str, EngineName] = Field(default_factory=dict)
     qwen_model_dir: str | None = None
     qwen_model_dir_by_lang: dict[str, str] = Field(default_factory=dict)
     qwen_x_vector_only: bool = True
@@ -94,10 +102,22 @@ class Tts(_Block):
     early_accept_sim: Number
     sample_rate: int
     edge_voices: dict[str, str]
+    # engine -> the interpreter of its own environment, where it is not at the
+    # pod path (engines/tts/worker.SPECS): e.g. ESpeech installed on a Mac
+    engine_python: dict[str, str] = Field(default_factory=dict)
+    # engine -> its own voice sample, for engines that clone better from a
+    # different clip than reference_wav (FINDINGS §2.1w: ESpeech copies the
+    # sample's recording AND pace)
+    engine_reference: dict[str, EngineReference] = Field(default_factory=dict)
     # chatterbox-era knobs: no engine reads them; synth_hash keys on their
     # defaults. Declared so old experiment overlays still validate.
     cfg_weight: Number | None = None
     exaggeration: Number | None = None
+
+    def reference(self, engine: str) -> tuple[str, str]:
+        """(wav, transcript) the engine clones from."""
+        own = self.engine_reference.get(engine)
+        return (own.wav, own.text) if own else (self.reference_wav, self.reference_text)
 
 
 class Fit(_Block):
@@ -247,8 +267,8 @@ class BakeoffTune(_Block):
 
 
 class Bakeoff(_Block):
-    engines: list[Literal["qwen", "edge"]]
-    incumbent: Literal["qwen", "edge"] = "qwen"
+    engines: list[EngineName]
+    incumbent: EngineName = "qwen"
     subset_size: int = 6      # comparison segments, stratified by length
     takes: int = 3            # averaged per segment to beat take variance
     scoring_workers: int = 1

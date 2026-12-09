@@ -34,19 +34,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast"
  ],
- "base+gpu+config.deepseek.yaml|-|ru|0": "6744ce16",
- "base+gpu+config.deepseek.yaml|-|ru|1": "5185fd98",
+ "base+gpu+config.deepseek.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.deepseek.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.deepseek.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast"
+  "espeech"
  ],
- "base+gpu+config.deepseek.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.deepseek.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.deepseek.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.deepseek.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.deepseek.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.deepseek.yaml|edge|de|0": "941d9487",
  "base+gpu+config.deepseek.yaml|edge|de|1": "ae2ba758",
@@ -83,19 +83,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.deepseek.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.deepseek.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.deepseek.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.deepseek.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.deepseek.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "espeech"
  ],
- "base+gpu+config.deepseek.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.deepseek.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.deepseek.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.deepseek.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.deepseek.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.bestof.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.exp.bestof.yaml|-|de|1": "3519a08e",
@@ -132,19 +132,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast"
  ],
- "base+gpu+config.exp.bestof.yaml|-|ru|0": "6744ce16",
- "base+gpu+config.exp.bestof.yaml|-|ru|1": "5185fd98",
+ "base+gpu+config.exp.bestof.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.exp.bestof.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.exp.bestof.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast"
+  "espeech"
  ],
- "base+gpu+config.exp.bestof.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.bestof.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.bestof.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.bestof.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.bestof.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.bestof.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.bestof.yaml|edge|de|1": "ae2ba758",
@@ -181,19 +181,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.exp.bestof.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.bestof.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.bestof.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.exp.bestof.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.exp.bestof.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "espeech"
  ],
- "base+gpu+config.exp.bestof.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.bestof.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.bestof.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.bestof.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.bestof.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.en-k3.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.exp.en-k3.yaml|-|de|1": "3519a08e",
@@ -230,19 +230,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+en-k3"
  ],
- "base+gpu+config.exp.en-k3.yaml|-|ru|0": "6744ce16",
- "base+gpu+config.exp.en-k3.yaml|-|ru|1": "5185fd98",
+ "base+gpu+config.exp.en-k3.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.exp.en-k3.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.exp.en-k3.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast+en-k3"
+  "espeech+en-k3"
  ],
- "base+gpu+config.exp.en-k3.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.en-k3.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.en-k3.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.en-k3.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.en-k3.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+en-k3"
+  "zonos3+en-k3"
  ],
  "base+gpu+config.exp.en-k3.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.en-k3.yaml|edge|de|1": "ae2ba758",
@@ -279,19 +279,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge+en-k3"
  ],
- "base+gpu+config.exp.en-k3.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.en-k3.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.en-k3.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.exp.en-k3.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.exp.en-k3.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+en-k3"
+  "espeech+en-k3"
  ],
- "base+gpu+config.exp.en-k3.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.en-k3.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.en-k3.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.en-k3.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.en-k3.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+en-k3"
+  "zonos3+en-k3"
  ],
  "base+gpu+config.exp.icl-control.yaml|-|de|0": "0a786ec3",
  "base+gpu+config.exp.icl-control.yaml|-|de|1": "d3871356",
@@ -328,19 +328,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast"
  ],
- "base+gpu+config.exp.icl-control.yaml|-|ru|0": "8b388e4d",
- "base+gpu+config.exp.icl-control.yaml|-|ru|1": "363bcba2",
+ "base+gpu+config.exp.icl-control.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.exp.icl-control.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.exp.icl-control.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast"
+  "espeech"
  ],
- "base+gpu+config.exp.icl-control.yaml|-|uk|0": "e8c92ab6",
- "base+gpu+config.exp.icl-control.yaml|-|uk|1": "e87edbd4",
+ "base+gpu+config.exp.icl-control.yaml|-|uk|0": "9a3a3e05",
+ "base+gpu+config.exp.icl-control.yaml|-|uk|1": "40ef33d7",
  "base+gpu+config.exp.icl-control.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.icl-control.yaml|edge|de|0": "83888363",
  "base+gpu+config.exp.icl-control.yaml|edge|de|1": "87113c8a",
@@ -377,19 +377,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.exp.icl-control.yaml|edge|ru|0": "15d122bd",
- "base+gpu+config.exp.icl-control.yaml|edge|ru|1": "5b2e7d19",
+ "base+gpu+config.exp.icl-control.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.exp.icl-control.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.exp.icl-control.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "espeech"
  ],
- "base+gpu+config.exp.icl-control.yaml|edge|uk|0": "e8c92ab6",
- "base+gpu+config.exp.icl-control.yaml|edge|uk|1": "e87edbd4",
+ "base+gpu+config.exp.icl-control.yaml|edge|uk|0": "9a3a3e05",
+ "base+gpu+config.exp.icl-control.yaml|edge|uk|1": "40ef33d7",
  "base+gpu+config.exp.icl-control.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.icl.yaml|-|de|0": "f1d88512",
  "base+gpu+config.exp.icl.yaml|-|de|1": "9116ade6",
@@ -426,19 +426,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+icl"
  ],
- "base+gpu+config.exp.icl.yaml|-|ru|0": "1ee85bc0",
- "base+gpu+config.exp.icl.yaml|-|ru|1": "965b0065",
+ "base+gpu+config.exp.icl.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.exp.icl.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.exp.icl.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast+icl"
+  "espeech"
  ],
- "base+gpu+config.exp.icl.yaml|-|uk|0": "e8c92ab6",
- "base+gpu+config.exp.icl.yaml|-|uk|1": "e87edbd4",
+ "base+gpu+config.exp.icl.yaml|-|uk|0": "9a3a3e05",
+ "base+gpu+config.exp.icl.yaml|-|uk|1": "40ef33d7",
  "base+gpu+config.exp.icl.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.icl.yaml|edge|de|0": "83888363",
  "base+gpu+config.exp.icl.yaml|edge|de|1": "87113c8a",
@@ -475,19 +475,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.exp.icl.yaml|edge|ru|0": "15d122bd",
- "base+gpu+config.exp.icl.yaml|edge|ru|1": "5b2e7d19",
+ "base+gpu+config.exp.icl.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.exp.icl.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.exp.icl.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "espeech"
  ],
- "base+gpu+config.exp.icl.yaml|edge|uk|0": "e8c92ab6",
- "base+gpu+config.exp.icl.yaml|edge|uk|1": "e87edbd4",
+ "base+gpu+config.exp.icl.yaml|edge|uk|0": "9a3a3e05",
+ "base+gpu+config.exp.icl.yaml|edge|uk|1": "40ef33d7",
  "base+gpu+config.exp.icl.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.repeat.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.exp.repeat.yaml|-|de|1": "3519a08e",
@@ -524,19 +524,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+control"
  ],
- "base+gpu+config.exp.repeat.yaml|-|ru|0": "6744ce16",
- "base+gpu+config.exp.repeat.yaml|-|ru|1": "5185fd98",
+ "base+gpu+config.exp.repeat.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.exp.repeat.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.exp.repeat.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast+control"
+  "espeech+control"
  ],
- "base+gpu+config.exp.repeat.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.repeat.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.repeat.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.repeat.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.repeat.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+control"
+  "zonos3+control"
  ],
  "base+gpu+config.exp.repeat.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.repeat.yaml|edge|de|1": "ae2ba758",
@@ -573,19 +573,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge+control"
  ],
- "base+gpu+config.exp.repeat.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.repeat.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.repeat.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.exp.repeat.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.exp.repeat.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+control"
+  "espeech+control"
  ],
- "base+gpu+config.exp.repeat.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.repeat.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.repeat.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.repeat.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.repeat.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+control"
+  "zonos3+control"
  ],
  "base+gpu+config.exp.ru-avoided.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.exp.ru-avoided.yaml|-|de|1": "3519a08e",
@@ -629,12 +629,12 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+avoided"
  ],
- "base+gpu+config.exp.ru-avoided.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-avoided.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-avoided.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-avoided.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-avoided.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+avoided"
+  "zonos3+avoided"
  ],
  "base+gpu+config.exp.ru-avoided.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-avoided.yaml|edge|de|1": "ae2ba758",
@@ -671,19 +671,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge+avoided"
  ],
- "base+gpu+config.exp.ru-avoided.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.ru-avoided.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.ru-avoided.yaml|edge|ru|0": "6744ce16",
+ "base+gpu+config.exp.ru-avoided.yaml|edge|ru|1": "5185fd98",
  "base+gpu+config.exp.ru-avoided.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+avoided"
+  "qwen+fast+avoided"
  ],
- "base+gpu+config.exp.ru-avoided.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-avoided.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-avoided.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-avoided.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-avoided.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+avoided"
+  "zonos3+avoided"
  ],
  "base+gpu+config.exp.ru-consensus.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.exp.ru-consensus.yaml|-|de|1": "3519a08e",
@@ -727,12 +727,12 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+k5"
  ],
- "base+gpu+config.exp.ru-consensus.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-consensus.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-consensus.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-consensus.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-consensus.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+k5"
+  "zonos3+k5"
  ],
  "base+gpu+config.exp.ru-consensus.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-consensus.yaml|edge|de|1": "ae2ba758",
@@ -769,19 +769,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge+k5"
  ],
- "base+gpu+config.exp.ru-consensus.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.ru-consensus.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.ru-consensus.yaml|edge|ru|0": "6744ce16",
+ "base+gpu+config.exp.ru-consensus.yaml|edge|ru|1": "5185fd98",
  "base+gpu+config.exp.ru-consensus.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+k5"
+  "qwen+fast+k5"
  ],
- "base+gpu+config.exp.ru-consensus.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-consensus.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-consensus.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-consensus.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-consensus.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+k5"
+  "zonos3+k5"
  ],
  "base+gpu+config.exp.ru-control.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.exp.ru-control.yaml|-|de|1": "3519a08e",
@@ -825,12 +825,12 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+control"
  ],
- "base+gpu+config.exp.ru-control.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-control.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-control.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-control.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-control.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+control"
+  "zonos3+control"
  ],
  "base+gpu+config.exp.ru-control.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-control.yaml|edge|de|1": "ae2ba758",
@@ -867,19 +867,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge+control"
  ],
- "base+gpu+config.exp.ru-control.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.ru-control.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.ru-control.yaml|edge|ru|0": "6744ce16",
+ "base+gpu+config.exp.ru-control.yaml|edge|ru|1": "5185fd98",
  "base+gpu+config.exp.ru-control.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+control"
+  "qwen+fast+control"
  ],
- "base+gpu+config.exp.ru-control.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-control.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-control.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-control.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-control.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+control"
+  "zonos3+control"
  ],
  "base+gpu+config.exp.ru-ft-icl-stress.yaml|-|de|0": "4bb9f223",
  "base+gpu+config.exp.ru-ft-icl-stress.yaml|-|de|1": "921cedfb",
@@ -923,12 +923,12 @@
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
   "qwen+fast+icl+stress+m:qwen3-tts-12hz-1.7b-ru-stress-cf"
  ],
- "base+gpu+config.exp.ru-ft-icl-stress.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-ft-icl-stress.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-ft-icl-stress.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-ft-icl-stress.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-ft-icl-stress.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|de|1": "ae2ba758",
@@ -965,19 +965,19 @@
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
   "edge"
  ],
- "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|ru|0": "aa1b298c",
- "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|ru|1": "7aa02f3b",
+ "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|ru|0": "97dd8d4b",
+ "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|ru|1": "3c652f13",
  "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
-  "edge+stress"
+  "qwen+fast+icl+stress+m:qwen3-tts-12hz-1.7b-ru-stress-cf"
  ],
- "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-ft-icl-stress.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-ft-plain.yaml|-|de|0": "4a2c59b4",
  "base+gpu+config.exp.ru-ft-plain.yaml|-|de|1": "d509b7fd",
@@ -1021,12 +1021,12 @@
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
   "qwen+fast+m:qwen3-tts-12hz-1.7b-ru-stress-cf"
  ],
- "base+gpu+config.exp.ru-ft-plain.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-ft-plain.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-ft-plain.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-ft-plain.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-ft-plain.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-ft-plain.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-ft-plain.yaml|edge|de|1": "ae2ba758",
@@ -1063,19 +1063,19 @@
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
   "edge"
  ],
- "base+gpu+config.exp.ru-ft-plain.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.ru-ft-plain.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.ru-ft-plain.yaml|edge|ru|0": "cd7f5512",
+ "base+gpu+config.exp.ru-ft-plain.yaml|edge|ru|1": "ff17ce0d",
  "base+gpu+config.exp.ru-ft-plain.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
-  "edge"
+  "qwen+fast+m:qwen3-tts-12hz-1.7b-ru-stress-cf"
  ],
- "base+gpu+config.exp.ru-ft-plain.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-ft-plain.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-ft-plain.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-ft-plain.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-ft-plain.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-ft-stress.yaml|-|de|0": "4a2c59b4",
  "base+gpu+config.exp.ru-ft-stress.yaml|-|de|1": "d509b7fd",
@@ -1119,12 +1119,12 @@
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
   "qwen+fast+stress+m:qwen3-tts-12hz-1.7b-ru-stress-cf"
  ],
- "base+gpu+config.exp.ru-ft-stress.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-ft-stress.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-ft-stress.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-ft-stress.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-ft-stress.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-ft-stress.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-ft-stress.yaml|edge|de|1": "ae2ba758",
@@ -1161,19 +1161,19 @@
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
   "edge"
  ],
- "base+gpu+config.exp.ru-ft-stress.yaml|edge|ru|0": "aa1b298c",
- "base+gpu+config.exp.ru-ft-stress.yaml|edge|ru|1": "7aa02f3b",
+ "base+gpu+config.exp.ru-ft-stress.yaml|edge|ru|0": "be804030",
+ "base+gpu+config.exp.ru-ft-stress.yaml|edge|ru|1": "868c8844",
  "base+gpu+config.exp.ru-ft-stress.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
-  "edge+stress"
+  "qwen+fast+stress+m:qwen3-tts-12hz-1.7b-ru-stress-cf"
  ],
- "base+gpu+config.exp.ru-ft-stress.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-ft-stress.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-ft-stress.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-ft-stress.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-ft-stress.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-full.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.exp.ru-full.yaml|-|de|1": "3519a08e",
@@ -1217,12 +1217,12 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast"
  ],
- "base+gpu+config.exp.ru-full.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-full.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-full.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-full.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-full.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-full.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-full.yaml|edge|de|1": "ae2ba758",
@@ -1259,19 +1259,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.exp.ru-full.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.ru-full.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.ru-full.yaml|edge|ru|0": "6744ce16",
+ "base+gpu+config.exp.ru-full.yaml|edge|ru|1": "5185fd98",
  "base+gpu+config.exp.ru-full.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "qwen+fast"
  ],
- "base+gpu+config.exp.ru-full.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-full.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-full.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-full.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-full.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-icl-plain.yaml|-|de|0": "e5f4fa0b",
  "base+gpu+config.exp.ru-icl-plain.yaml|-|de|1": "bb3ef821",
@@ -1315,12 +1315,12 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+icl"
  ],
- "base+gpu+config.exp.ru-icl-plain.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-icl-plain.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-icl-plain.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-icl-plain.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-icl-plain.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-icl-plain.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-icl-plain.yaml|edge|de|1": "ae2ba758",
@@ -1357,19 +1357,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.exp.ru-icl-plain.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.ru-icl-plain.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.ru-icl-plain.yaml|edge|ru|0": "947466f2",
+ "base+gpu+config.exp.ru-icl-plain.yaml|edge|ru|1": "5068ad9d",
  "base+gpu+config.exp.ru-icl-plain.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "qwen+fast+icl"
  ],
- "base+gpu+config.exp.ru-icl-plain.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-icl-plain.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-icl-plain.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-icl-plain.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-icl-plain.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-icl-stress.yaml|-|de|0": "4e45cb66",
  "base+gpu+config.exp.ru-icl-stress.yaml|-|de|1": "b34efe00",
@@ -1413,12 +1413,12 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+icl+stress"
  ],
- "base+gpu+config.exp.ru-icl-stress.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-icl-stress.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-icl-stress.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-icl-stress.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-icl-stress.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-icl-stress.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-icl-stress.yaml|edge|de|1": "ae2ba758",
@@ -1455,19 +1455,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.exp.ru-icl-stress.yaml|edge|ru|0": "aa1b298c",
- "base+gpu+config.exp.ru-icl-stress.yaml|edge|ru|1": "7aa02f3b",
+ "base+gpu+config.exp.ru-icl-stress.yaml|edge|ru|0": "43769fc2",
+ "base+gpu+config.exp.ru-icl-stress.yaml|edge|ru|1": "df646324",
  "base+gpu+config.exp.ru-icl-stress.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+stress"
+  "qwen+fast+icl+stress"
  ],
- "base+gpu+config.exp.ru-icl-stress.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-icl-stress.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-icl-stress.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-icl-stress.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-icl-stress.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-stress.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.exp.ru-stress.yaml|-|de|1": "3519a08e",
@@ -1511,12 +1511,12 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+stress"
  ],
- "base+gpu+config.exp.ru-stress.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-stress.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-stress.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-stress.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-stress.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.ru-stress.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.ru-stress.yaml|edge|de|1": "ae2ba758",
@@ -1553,19 +1553,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.exp.ru-stress.yaml|edge|ru|0": "aa1b298c",
- "base+gpu+config.exp.ru-stress.yaml|edge|ru|1": "7aa02f3b",
+ "base+gpu+config.exp.ru-stress.yaml|edge|ru|0": "f2e8146b",
+ "base+gpu+config.exp.ru-stress.yaml|edge|ru|1": "9e256603",
  "base+gpu+config.exp.ru-stress.yaml|edge|ru|route": [
-  "edge",
+  "qwen",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+stress"
+  "qwen+fast+stress"
  ],
- "base+gpu+config.exp.ru-stress.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.ru-stress.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.ru-stress.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.ru-stress.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.ru-stress.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.exp.temp05.yaml|-|de|0": "703e8607",
  "base+gpu+config.exp.temp05.yaml|-|de|1": "dd087d96",
@@ -1602,19 +1602,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+temp05"
  ],
- "base+gpu+config.exp.temp05.yaml|-|ru|0": "1c3a8c28",
- "base+gpu+config.exp.temp05.yaml|-|ru|1": "489e2281",
+ "base+gpu+config.exp.temp05.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.exp.temp05.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.exp.temp05.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast+temp05"
+  "espeech+temp05"
  ],
- "base+gpu+config.exp.temp05.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.temp05.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.temp05.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.temp05.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.temp05.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+temp05"
+  "zonos3+temp05"
  ],
  "base+gpu+config.exp.temp05.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.temp05.yaml|edge|de|1": "ae2ba758",
@@ -1651,19 +1651,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge+temp05"
  ],
- "base+gpu+config.exp.temp05.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.temp05.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.temp05.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.exp.temp05.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.exp.temp05.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+temp05"
+  "espeech+temp05"
  ],
- "base+gpu+config.exp.temp05.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.temp05.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.temp05.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.temp05.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.temp05.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+temp05"
+  "zonos3+temp05"
  ],
  "base+gpu+config.exp.temp07.yaml|-|de|0": "c2b71396",
  "base+gpu+config.exp.temp07.yaml|-|de|1": "7763ab4f",
@@ -1700,19 +1700,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast+temp07"
  ],
- "base+gpu+config.exp.temp07.yaml|-|ru|0": "fdd38b44",
- "base+gpu+config.exp.temp07.yaml|-|ru|1": "b3eb397c",
+ "base+gpu+config.exp.temp07.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.exp.temp07.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.exp.temp07.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast+temp07"
+  "espeech+temp07"
  ],
- "base+gpu+config.exp.temp07.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.exp.temp07.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.exp.temp07.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.exp.temp07.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.temp07.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+temp07"
+  "zonos3+temp07"
  ],
  "base+gpu+config.exp.temp07.yaml|edge|de|0": "941d9487",
  "base+gpu+config.exp.temp07.yaml|edge|de|1": "ae2ba758",
@@ -1749,19 +1749,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge+temp07"
  ],
- "base+gpu+config.exp.temp07.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.exp.temp07.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.exp.temp07.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.exp.temp07.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.exp.temp07.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+temp07"
+  "espeech+temp07"
  ],
- "base+gpu+config.exp.temp07.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.exp.temp07.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.exp.temp07.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.exp.temp07.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.exp.temp07.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge+temp07"
+  "zonos3+temp07"
  ],
  "base+gpu+config.gemini.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.gemini.yaml|-|de|1": "3519a08e",
@@ -1798,19 +1798,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast"
  ],
- "base+gpu+config.gemini.yaml|-|ru|0": "6744ce16",
- "base+gpu+config.gemini.yaml|-|ru|1": "5185fd98",
+ "base+gpu+config.gemini.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.gemini.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.gemini.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast"
+  "espeech"
  ],
- "base+gpu+config.gemini.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.gemini.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.gemini.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.gemini.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.gemini.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.gemini.yaml|edge|de|0": "941d9487",
  "base+gpu+config.gemini.yaml|edge|de|1": "ae2ba758",
@@ -1847,19 +1847,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.gemini.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.gemini.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.gemini.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.gemini.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.gemini.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "espeech"
  ],
- "base+gpu+config.gemini.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.gemini.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.gemini.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.gemini.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.gemini.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.source-ru.yaml|-|de|0": "a9cbc650",
  "base+gpu+config.source-ru.yaml|-|de|1": "3519a08e",
@@ -1896,19 +1896,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast"
  ],
- "base+gpu+config.source-ru.yaml|-|ru|0": "6744ce16",
- "base+gpu+config.source-ru.yaml|-|ru|1": "5185fd98",
+ "base+gpu+config.source-ru.yaml|-|ru|0": "95b41998",
+ "base+gpu+config.source-ru.yaml|-|ru|1": "e463bf6f",
  "base+gpu+config.source-ru.yaml|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast"
+  "espeech"
  ],
- "base+gpu+config.source-ru.yaml|-|uk|0": "f4b28bf8",
- "base+gpu+config.source-ru.yaml|-|uk|1": "7eca395a",
+ "base+gpu+config.source-ru.yaml|-|uk|0": "a5fc619f",
+ "base+gpu+config.source-ru.yaml|-|uk|1": "c2fd6ef8",
  "base+gpu+config.source-ru.yaml|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu+config.source-ru.yaml|edge|de|0": "941d9487",
  "base+gpu+config.source-ru.yaml|edge|de|1": "ae2ba758",
@@ -1945,19 +1945,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu+config.source-ru.yaml|edge|ru|0": "819c209b",
- "base+gpu+config.source-ru.yaml|edge|ru|1": "8f0fa649",
+ "base+gpu+config.source-ru.yaml|edge|ru|0": "95b41998",
+ "base+gpu+config.source-ru.yaml|edge|ru|1": "e463bf6f",
  "base+gpu+config.source-ru.yaml|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "espeech"
  ],
- "base+gpu+config.source-ru.yaml|edge|uk|0": "f4b28bf8",
- "base+gpu+config.source-ru.yaml|edge|uk|1": "7eca395a",
+ "base+gpu+config.source-ru.yaml|edge|uk|0": "a5fc619f",
+ "base+gpu+config.source-ru.yaml|edge|uk|1": "c2fd6ef8",
  "base+gpu+config.source-ru.yaml|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu|-|de|0": "a9cbc650",
  "base+gpu|-|de|1": "3519a08e",
@@ -1994,19 +1994,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen+fast"
  ],
- "base+gpu|-|ru|0": "6744ce16",
- "base+gpu|-|ru|1": "5185fd98",
+ "base+gpu|-|ru|0": "95b41998",
+ "base+gpu|-|ru|1": "e463bf6f",
  "base+gpu|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen+fast"
+  "espeech"
  ],
- "base+gpu|-|uk|0": "f4b28bf8",
- "base+gpu|-|uk|1": "7eca395a",
+ "base+gpu|-|uk|0": "a5fc619f",
+ "base+gpu|-|uk|1": "c2fd6ef8",
  "base+gpu|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+gpu|edge|de|0": "941d9487",
  "base+gpu|edge|de|1": "ae2ba758",
@@ -2043,19 +2043,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+gpu|edge|ru|0": "819c209b",
- "base+gpu|edge|ru|1": "8f0fa649",
+ "base+gpu|edge|ru|0": "95b41998",
+ "base+gpu|edge|ru|1": "e463bf6f",
  "base+gpu|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "espeech"
  ],
- "base+gpu|edge|uk|0": "f4b28bf8",
- "base+gpu|edge|uk|1": "7eca395a",
+ "base+gpu|edge|uk|0": "a5fc619f",
+ "base+gpu|edge|uk|1": "c2fd6ef8",
  "base+gpu|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+source-ru|-|de|0": "2c5a2b49",
  "base+source-ru|-|de|1": "b726cc21",
@@ -2092,19 +2092,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen"
  ],
- "base+source-ru|-|ru|0": "a56456fa",
- "base+source-ru|-|ru|1": "80793539",
+ "base+source-ru|-|ru|0": "f34f7382",
+ "base+source-ru|-|ru|1": "182eae75",
  "base+source-ru|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen"
+  "espeech"
  ],
- "base+source-ru|-|uk|0": "de482c43",
- "base+source-ru|-|uk|1": "71c39712",
+ "base+source-ru|-|uk|0": "b0beb5da",
+ "base+source-ru|-|uk|1": "778c4f20",
  "base+source-ru|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base+source-ru|edge|de|0": "54717f39",
  "base+source-ru|edge|de|1": "ece350c1",
@@ -2141,19 +2141,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base+source-ru|edge|ru|0": "79242b77",
- "base+source-ru|edge|ru|1": "9825a10f",
+ "base+source-ru|edge|ru|0": "f34f7382",
+ "base+source-ru|edge|ru|1": "182eae75",
  "base+source-ru|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "espeech"
  ],
- "base+source-ru|edge|uk|0": "de482c43",
- "base+source-ru|edge|uk|1": "71c39712",
+ "base+source-ru|edge|uk|0": "b0beb5da",
+ "base+source-ru|edge|uk|1": "778c4f20",
  "base+source-ru|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base|-|de|0": "2c5a2b49",
  "base|-|de|1": "b726cc21",
@@ -2190,19 +2190,19 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "qwen"
  ],
- "base|-|ru|0": "a56456fa",
- "base|-|ru|1": "80793539",
+ "base|-|ru|0": "f34f7382",
+ "base|-|ru|1": "182eae75",
  "base|-|ru|route": [
-  "qwen",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "qwen"
+  "espeech"
  ],
- "base|-|uk|0": "de482c43",
- "base|-|uk|1": "71c39712",
+ "base|-|uk|0": "b0beb5da",
+ "base|-|uk|1": "778c4f20",
  "base|-|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ],
  "base|edge|de|0": "54717f39",
  "base|edge|de|1": "ece350c1",
@@ -2239,18 +2239,18 @@
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "edge"
  ],
- "base|edge|ru|0": "79242b77",
- "base|edge|ru|1": "9825a10f",
+ "base|edge|ru|0": "f34f7382",
+ "base|edge|ru|1": "182eae75",
  "base|edge|ru|route": [
-  "edge",
+  "espeech",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "espeech"
  ],
- "base|edge|uk|0": "de482c43",
- "base|edge|uk|1": "71c39712",
+ "base|edge|uk|0": "b0beb5da",
+ "base|edge|uk|1": "778c4f20",
  "base|edge|uk|route": [
-  "edge",
+  "zonos3",
   "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-  "edge"
+  "zonos3"
  ]
 }

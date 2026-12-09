@@ -23,6 +23,8 @@
 # reference again, which is the mistake config.exp.ru-stress.yaml shipped with
 # (it pinned a per-video reference copy-pasted from the ICL overlay).
 tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}
   ru_stress: false                # unmarked TARGET (also the config.yaml default,
                                   # stated explicitly so the contrast is readable)
   qwen_x_vector_only: false       # full ICL: ref audio + ref transcript

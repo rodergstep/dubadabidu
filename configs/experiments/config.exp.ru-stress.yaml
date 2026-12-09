@@ -38,6 +38,8 @@
 # blind ear test chose and the one production actually uses. A result measured
 # on the shipped reference is the only one that transfers.
 tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}
   ru_stress: true       # THE axis under test — nothing else may differ
   ru_stress_force: true   # REFUTED arm, kept reproducible: marks on the BASE model (synthesize refuses this otherwise)
 

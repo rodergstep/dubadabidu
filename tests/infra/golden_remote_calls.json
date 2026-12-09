@@ -4,7 +4,8 @@
    {
     "bootstrap_s": 5.0,
     "engines": [
-     "qwen"
+     "qwen",
+     "espeech"
     ],
     "langs": [
      "en",
@@ -32,7 +33,7 @@
     "/pods",
     {
      "cloud": "SECURE",
-     "disk": 40,
+     "disk": 80,
      "env": {
       "TRANSLATE_API_KEY": "tk-test"
      },
@@ -55,7 +56,7 @@
     "/pods",
     {
      "cloud": "SECURE",
-     "disk": 40,
+     "disk": 80,
      "env": {
       "TRANSLATE_API_KEY": "tk-test"
      },
@@ -239,6 +240,24 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
+     "set -e; cd ~/dubadabidu; . .venv/bin/activate; printf 'setuptools<80\\n' > .venv/pip-constraint.txt; export PIP_CONSTRAINT=$PWD/.venv/pip-constraint.txt; export PIP_RETRIES=10 PIP_TIMEOUT=60; pip install -q --upgrade pip; pip install -q 'setuptools<80' wheel; pip install -q uv && uv venv /root/venvs/espeech --python 3.12 -q --allow-existing && uv pip install -q --python /root/venvs/espeech/bin/python f5-tts==1.2.0 huggingface_hub soundfile && /root/venvs/espeech/bin/python -c 'import f5_tts, torch; assert torch.cuda.is_available(), \"CPU-only torch: \"+torch.__version__; from huggingface_hub import hf_hub_download as d; print(\"espeech ok, torch\", torch.__version__, d(\"ESpeech/ESpeech-TTS-1_RL-V2\", \"espeech_tts_rlv2.pt\"), d(\"ESpeech/ESpeech-TTS-1_podcaster\", \"vocab.txt\"))'"
+    ]
+   ],
+   [
+    "run",
+    [
+     "ssh",
+     "-i",
+     "~/.ssh/k",
+     "-p",
+     "22122",
+     "-o",
+     "StrictHostKeyChecking=no",
+     "-o",
+     "UserKnownHostsFile=/dev/null",
+     "-o",
+     "ConnectTimeout=15",
+     "root@203.0.113.9",
      "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10280 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
     ]
    ],
@@ -291,7 +310,8 @@
    {
     "bootstrap_s": 5.0,
     "engines": [
-     "qwen"
+     "qwen",
+     "espeech"
     ],
     "langs": [
      "en",
@@ -319,7 +339,7 @@
     "/pods",
     {
      "cloud": "SECURE",
-     "disk": 40,
+     "disk": 80,
      "env": {
       "TRANSLATE_API_KEY": "tk-test"
      },
@@ -503,6 +523,24 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
+     "set -e; cd ~/dubadabidu; . .venv/bin/activate; printf 'setuptools<80\\n' > .venv/pip-constraint.txt; export PIP_CONSTRAINT=$PWD/.venv/pip-constraint.txt; export PIP_RETRIES=10 PIP_TIMEOUT=60; pip install -q --upgrade pip; pip install -q 'setuptools<80' wheel; pip install -q uv && uv venv /root/venvs/espeech --python 3.12 -q --allow-existing && uv pip install -q --python /root/venvs/espeech/bin/python f5-tts==1.2.0 huggingface_hub soundfile && /root/venvs/espeech/bin/python -c 'import f5_tts, torch; assert torch.cuda.is_available(), \"CPU-only torch: \"+torch.__version__; from huggingface_hub import hf_hub_download as d; print(\"espeech ok, torch\", torch.__version__, d(\"ESpeech/ESpeech-TTS-1_RL-V2\", \"espeech_tts_rlv2.pt\"), d(\"ESpeech/ESpeech-TTS-1_podcaster\", \"vocab.txt\"))'"
+    ]
+   ],
+   [
+    "run",
+    [
+     "ssh",
+     "-i",
+     "~/.ssh/k",
+     "-p",
+     "22122",
+     "-o",
+     "StrictHostKeyChecking=no",
+     "-o",
+     "UserKnownHostsFile=/dev/null",
+     "-o",
+     "ConnectTimeout=15",
+     "root@203.0.113.9",
      "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10280 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
     ]
    ],
@@ -583,7 +621,7 @@
     "/pods",
     {
      "cloud": "SECURE",
-     "disk": 40,
+     "disk": 80,
      "env": {
       "TRANSLATE_API_KEY": "tk-test"
      },
@@ -850,7 +888,8 @@
    {
     "bootstrap_s": 162.5,
     "engines": [
-     "qwen"
+     "qwen",
+     "espeech"
     ],
     "langs": [
      "en",
@@ -878,7 +917,7 @@
     "/pods",
     {
      "cloud": "SECURE",
-     "disk": 40,
+     "disk": 80,
      "env": {
       "TRANSLATE_API_KEY": "tk-test"
      },
@@ -1010,7 +1049,7 @@
     "/pods",
     {
      "cloud": "SECURE",
-     "disk": 40,
+     "disk": 80,
      "env": {
       "TRANSLATE_API_KEY": "tk-test"
      },
@@ -1198,6 +1237,24 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
+     "set -e; cd ~/dubadabidu; . .venv/bin/activate; printf 'setuptools<80\\n' > .venv/pip-constraint.txt; export PIP_CONSTRAINT=$PWD/.venv/pip-constraint.txt; export PIP_RETRIES=10 PIP_TIMEOUT=60; pip install -q --upgrade pip; pip install -q 'setuptools<80' wheel; pip install -q uv && uv venv /root/venvs/espeech --python 3.12 -q --allow-existing && uv pip install -q --python /root/venvs/espeech/bin/python f5-tts==1.2.0 huggingface_hub soundfile && /root/venvs/espeech/bin/python -c 'import f5_tts, torch; assert torch.cuda.is_available(), \"CPU-only torch: \"+torch.__version__; from huggingface_hub import hf_hub_download as d; print(\"espeech ok, torch\", torch.__version__, d(\"ESpeech/ESpeech-TTS-1_RL-V2\", \"espeech_tts_rlv2.pt\"), d(\"ESpeech/ESpeech-TTS-1_podcaster\", \"vocab.txt\"))'"
+    ]
+   ],
+   [
+    "run",
+    [
+     "ssh",
+     "-i",
+     "~/.ssh/k",
+     "-p",
+     "22122",
+     "-o",
+     "StrictHostKeyChecking=no",
+     "-o",
+     "UserKnownHostsFile=/dev/null",
+     "-o",
+     "ConnectTimeout=15",
+     "root@203.0.113.9",
      "cd ~/dubadabidu; . .venv/bin/activate; export TRANSLATE_API_KEY=tk-test; timeout 10122 dubadabidu run 'input/lesson a.mp4' input/lesson_b.mp4 --langs en,ru --from s4_synthesize --to s5_fit --keep-going --overlay config.gpu.yaml --overlay config.deepseek.yaml --overlay config.exp.icl.yaml"
     ]
    ],
@@ -1250,7 +1307,8 @@
    {
     "bootstrap_s": 1.5,
     "engines": [
-     "qwen"
+     "qwen",
+     "espeech"
     ],
     "langs": [
      "en",
@@ -1368,7 +1426,7 @@
      "-o",
      "ConnectTimeout=15",
      "root@203.0.113.9",
-     "test -x ~/dubadabidu/.venv/bin/python && ~/dubadabidu/.venv/bin/python -c 'import qwen_tts, torch; assert torch.cuda.is_available()'"
+     "test -x ~/dubadabidu/.venv/bin/python && ~/dubadabidu/.venv/bin/python -c 'import qwen_tts, torch; assert torch.cuda.is_available()' && test -x /root/venvs/espeech/bin/python"
     ]
    ],
    [
@@ -1438,7 +1496,8 @@
    {
     "bootstrap_s": 5.0,
     "engines": [
-     "qwen"
+     "qwen",
+     "espeech"
     ],
     "langs": [
      "en",
@@ -1466,7 +1525,7 @@
     "/pods",
     {
      "cloud": "SECURE",
-     "disk": 40,
+     "disk": 80,
      "env": {
       "TRANSLATE_API_KEY": "tk-test"
      },
@@ -1633,6 +1692,24 @@
      "ConnectTimeout=15",
      "root@203.0.113.9",
      "set -e; cd ~/dubadabidu; . .venv/bin/activate; printf 'setuptools<80\\n' > .venv/pip-constraint.txt; export PIP_CONSTRAINT=$PWD/.venv/pip-constraint.txt; export PIP_RETRIES=10 PIP_TIMEOUT=60; pip install -q --upgrade pip; pip install -q 'setuptools<80' wheel; pip install -q -U 'huggingface-hub<1.0' && { [ -d third_party/Qwen3-TTS ] || git clone https://github.com/QwenLM/Qwen3-TTS third_party/Qwen3-TTS; } && git -C third_party/Qwen3-TTS checkout 022e286b98fbec7e1e916cb940cdf532cd9f488e && pip install -q -e third_party/Qwen3-TTS && pip install -q faster-qwen3-tts==0.3.2 && python -c 'import qwen_tts, faster_qwen3_tts, torch; assert torch.cuda.is_available(), \"CPU-only torch: \"+torch.__version__; print(\"qwen ok, torch\", torch.__version__, \"transformers\", __import__(\"transformers\").__version__)' && { python -c 'from huggingface_hub import snapshot_download as d; print(\"weights ok:\", d(\"Qwen/Qwen3-TTS-12Hz-1.7B-Base\"))' || { echo '[weights] Hub fetch failed - retrying with Xet disabled'; HF_HUB_DISABLE_XET=1 python -c 'from huggingface_hub import snapshot_download as d; print(\"weights ok (no xet):\", d(\"Qwen/Qwen3-TTS-12Hz-1.7B-Base\"))'; }; }"
+    ]
+   ],
+   [
+    "run",
+    [
+     "ssh",
+     "-i",
+     "~/.ssh/k",
+     "-p",
+     "22122",
+     "-o",
+     "StrictHostKeyChecking=no",
+     "-o",
+     "UserKnownHostsFile=/dev/null",
+     "-o",
+     "ConnectTimeout=15",
+     "root@203.0.113.9",
+     "set -e; cd ~/dubadabidu; . .venv/bin/activate; printf 'setuptools<80\\n' > .venv/pip-constraint.txt; export PIP_CONSTRAINT=$PWD/.venv/pip-constraint.txt; export PIP_RETRIES=10 PIP_TIMEOUT=60; pip install -q --upgrade pip; pip install -q 'setuptools<80' wheel; pip install -q uv && uv venv /root/venvs/espeech --python 3.12 -q --allow-existing && uv pip install -q --python /root/venvs/espeech/bin/python f5-tts==1.2.0 huggingface_hub soundfile && /root/venvs/espeech/bin/python -c 'import f5_tts, torch; assert torch.cuda.is_available(), \"CPU-only torch: \"+torch.__version__; from huggingface_hub import hf_hub_download as d; print(\"espeech ok, torch\", torch.__version__, d(\"ESpeech/ESpeech-TTS-1_RL-V2\", \"espeech_tts_rlv2.pt\"), d(\"ESpeech/ESpeech-TTS-1_podcaster\", \"vocab.txt\"))'"
     ]
    ],
    [
@@ -1702,7 +1779,8 @@
    {
     "bootstrap_s": 5.0,
     "engines": [
-     "qwen"
+     "qwen",
+     "espeech"
     ],
     "langs": [
      "en",
@@ -1730,7 +1808,7 @@
     "/pods",
     {
      "cloud": "SECURE",
-     "disk": 40,
+     "disk": 80,
      "env": {
       "TRANSLATE_API_KEY": "tk-test"
      },
@@ -1897,6 +1975,24 @@
      "ConnectTimeout=15",
      "root@203.0.113.9",
      "set -e; cd ~/dubadabidu; . .venv/bin/activate; printf 'setuptools<80\\n' > .venv/pip-constraint.txt; export PIP_CONSTRAINT=$PWD/.venv/pip-constraint.txt; export PIP_RETRIES=10 PIP_TIMEOUT=60; pip install -q --upgrade pip; pip install -q 'setuptools<80' wheel; pip install -q -U 'huggingface-hub<1.0' && { [ -d third_party/Qwen3-TTS ] || git clone https://github.com/QwenLM/Qwen3-TTS third_party/Qwen3-TTS; } && git -C third_party/Qwen3-TTS checkout 022e286b98fbec7e1e916cb940cdf532cd9f488e && pip install -q -e third_party/Qwen3-TTS && pip install -q faster-qwen3-tts==0.3.2 && python -c 'import qwen_tts, faster_qwen3_tts, torch; assert torch.cuda.is_available(), \"CPU-only torch: \"+torch.__version__; print(\"qwen ok, torch\", torch.__version__, \"transformers\", __import__(\"transformers\").__version__)' && { python -c 'from huggingface_hub import snapshot_download as d; print(\"weights ok:\", d(\"Qwen/Qwen3-TTS-12Hz-1.7B-Base\"))' || { echo '[weights] Hub fetch failed - retrying with Xet disabled'; HF_HUB_DISABLE_XET=1 python -c 'from huggingface_hub import snapshot_download as d; print(\"weights ok (no xet):\", d(\"Qwen/Qwen3-TTS-12Hz-1.7B-Base\"))'; }; }"
+    ]
+   ],
+   [
+    "run",
+    [
+     "ssh",
+     "-i",
+     "~/.ssh/k",
+     "-p",
+     "22122",
+     "-o",
+     "StrictHostKeyChecking=no",
+     "-o",
+     "UserKnownHostsFile=/dev/null",
+     "-o",
+     "ConnectTimeout=15",
+     "root@203.0.113.9",
+     "set -e; cd ~/dubadabidu; . .venv/bin/activate; printf 'setuptools<80\\n' > .venv/pip-constraint.txt; export PIP_CONSTRAINT=$PWD/.venv/pip-constraint.txt; export PIP_RETRIES=10 PIP_TIMEOUT=60; pip install -q --upgrade pip; pip install -q 'setuptools<80' wheel; pip install -q uv && uv venv /root/venvs/espeech --python 3.12 -q --allow-existing && uv pip install -q --python /root/venvs/espeech/bin/python f5-tts==1.2.0 huggingface_hub soundfile && /root/venvs/espeech/bin/python -c 'import f5_tts, torch; assert torch.cuda.is_available(), \"CPU-only torch: \"+torch.__version__; from huggingface_hub import hf_hub_download as d; print(\"espeech ok, torch\", torch.__version__, d(\"ESpeech/ESpeech-TTS-1_RL-V2\", \"espeech_tts_rlv2.pt\"), d(\"ESpeech/ESpeech-TTS-1_podcaster\", \"vocab.txt\"))'"
     ]
    ],
    [

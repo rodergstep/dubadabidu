@@ -159,6 +159,10 @@ def apt_setup(with_ffmpeg: bool = True) -> str:
 # faster-whisper short name -> import module, for the engines the bake-off/run
 # may need on the pod. edge is CPU/PyPI (no git-clone) so it's not probed here.
 ENGINE_MODULE = {"qwen": "qwen_tts"}
+# Engines installed into their OWN environment (engines/tts/worker.py): proof of
+# install is that environment's interpreter, not an import in the main venv.
+ENGINE_PYTHON = {"espeech": "/root/venvs/espeech/bin/python",
+                 "zonos3": "/root/zonos3/.venv/bin/python"}
 
 
 # installed into every engine venv alongside the snippet: soundfile because

@@ -29,3 +29,7 @@
 bakeoff:
   subset_size: 999      # i.e. every translated segment
   takes: 2
+
+tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}

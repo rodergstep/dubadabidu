@@ -53,10 +53,10 @@ translation:
   n_short_variants: 2          # shorter variants for overflow retries
 
 tts:
-  engine: qwen                 # qwen | edge (no cloning)
+  engine: qwen                 # qwen | espeech | zonos3 | edge (no cloning)
   # Per-language engine override. It wins over the language table
-  # (core/languages.py), which already routes uk -> edge: qwen has no Ukrainian
-  # and its "Auto" uk was unusable by ear (FINDINGS §2.4).
+  # (core/languages.py), which routes ru -> espeech and uk -> zonos3, the
+  # blind-test winners (FINDINGS §2.1u). en/fr/de/es stay on tts.engine.
   engine_by_lang: {}
   # qwen_model_dir_by_lang: {} # per-language checkpoint (PLAN_v0.5 P4.5)
   reference_text: ""           # ref transcript; only the ICL path uses it

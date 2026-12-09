@@ -13,6 +13,8 @@
 # CONTROL is config.exp.ru-control.yaml — same stack, no text_variant, so it
 # synthesizes the shipped wording. Compare the two by ear on a qc/compare page.
 tts:
+  # qwen-on-ru experiment: ru routes to espeech since 2026-12-09 (FINDINGS §2.1u)
+  engine_by_lang: {ru: qwen}
   variant_label: avoided
 
 bakeoff:

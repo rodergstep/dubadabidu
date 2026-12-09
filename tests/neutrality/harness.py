@@ -222,7 +222,8 @@ def run(project: Path, full: bool = False) -> dict[str, object]:
         cli(["qc", va, *langs, *a])
         cli(["review", va, "--langs", "en,ru", *a])
         cli(["batch", *a])
-        cli(["run", "input/clip_ru.mp4", "--langs", "uk", *a,
+        # --engine edge: uk routes to zonos3, which only exists on a pod
+        cli(["run", "input/clip_ru.mp4", "--engine", "edge", "--langs", "uk", *a,
              "--overlay", "config.source-ru.yaml"])
     finally:
         os.chdir(cwd)

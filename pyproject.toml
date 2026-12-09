@@ -89,8 +89,10 @@ mac = ["mlx-whisper==0.4.3; sys_platform == 'darwin' and platform_machine == 'ar
 master = ["pedalboard==0.9.24"]
 # Offline QC judges (FINDINGS §2.1s: refuted as a take judge; kept to
 # reproduce it) — LOCAL only, never on the pod. Meta's
-# Audiobox Aesthetics (CC-BY-4.0): per-clip PQ/CE/CU/PC axes.
-judge = ["audiobox_aesthetics==0.0.4"]
+# Audiobox Aesthetics (CC-BY-4.0): per-clip PQ/CE/CU/PC axes. Silero v5_ru
+# (weights CC BY-NC 4.0) reads the control set for research.stress_judge; it is
+# a test instrument only and never voices a shipped dub.
+judge = ["audiobox_aesthetics==0.0.4", "silero==0.5.5"]
 dev = ["pytest==9.1.1"]   # ruff runs via `uvx ruff@<ver>` (CI), not from the env
 
 [project.scripts]

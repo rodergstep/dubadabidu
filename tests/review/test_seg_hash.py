@@ -125,4 +125,8 @@ def test_config_cleanup_did_not_move_any_cache_key():
         from dubadabidu.core.config.schema import validate
         t = validate(deep_merge(yaml.safe_load(a), yaml.safe_load(b))).tts
     assert synth_hash("Hello world.", "en", t) == "5999f900"
-    assert synth_hash("Привет.", "ru", t) == "bfab9b5c"
+    # ru moved to espeech on 2026-12-09 (a different engine, so a new key);
+    # routed back to qwen it must still hit the old cache
+    from dubadabidu.core.config.schema import derive
+    assert synth_hash("Привет.", "ru", derive(t, engine_by_lang={"ru": "qwen"})) == "bfab9b5c"
+    assert synth_hash("Привет.", "ru", t) != "bfab9b5c"

@@ -12,8 +12,9 @@ wanted; the s3 prompts are already parameterised ({SRC}, {LANG}).
   sub_tag        ISO 639-2 tag for the mux (config mux.lang_tags may override it)
   roles          source and/or target
   forced_engine  the engine this target must use whatever tts.engine says:
-                 uk -> edge, because qwen has no Ukrainian and its "Auto" uk was
-                 unusable by ear (FINDINGS §2.4)
+                 ru -> espeech and uk -> zonos3, the blind-test winners of
+                 2026-12-09 (FINDINGS §2.1u). uk had been edge because qwen
+                 has no Ukrainian (§2.4); edge lost to zonos3 on every sentence.
   glossary_lead  s2's initial_prompt lead-in ("Lesson vocabulary:") in the
                  source language
   stress_marking the review page offers per-word stress marks (lexical stress
@@ -26,7 +27,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 Role = Literal["source", "target"]
-Engine = Literal["qwen", "edge"]
+Engine = Literal["qwen", "edge", "espeech", "zonos3"]
 
 
 @dataclass(frozen=True)
@@ -48,9 +49,9 @@ _TARGET: frozenset[Role] = frozenset({"target"})
 
 LANGUAGES: Mapping[str, Language] = {l.code: l for l in (
     Language("uk", "Ukrainian", "uk", None, "uk-UA-OstapNeural", "ukr", _BOTH,
-             forced_engine="edge", glossary_lead="Словник уроку: ", stress_marking=True),
+             forced_engine="zonos3", glossary_lead="Словник уроку: ", stress_marking=True),
     Language("ru", "Russian", "ru", "Russian", "ru-RU-DmitryNeural", "rus", _BOTH,
-             glossary_lead="Словарь урока: ", stress_marking=True),
+             forced_engine="espeech", glossary_lead="Словарь урока: ", stress_marking=True),
     Language("en", "English", None, "English", "en-US-AndrewNeural", "eng", _TARGET),
     Language("fr", "French", None, "French", "fr-FR-HenriNeural", "fra", _TARGET),
     Language("de", "German", None, "German", "de-DE-ConradNeural", "deu", _TARGET),
@@ -77,10 +78,26 @@ def glossary_lead(code: str) -> str:
 
 
 def forced_engine(code: str) -> str | None:
-    """The engine this language must use whatever tts.engine says (uk ->
-    edge), or None. tts.engine_by_lang can still override it."""
+    """The engine this language must use whatever tts.engine says (ru ->
+    espeech, uk -> zonos3), or None. tts.engine_by_lang can still override it."""
     lang = LANGUAGES.get(code)
     return lang.forced_engine if lang else None
+
+
+def engine_speaks(engine: str, code: str) -> bool:
+    """Can `engine` voice language `code` at all? (Not: is it any good.)"""
+    lang = LANGUAGES.get(code)
+    if lang is None:
+        return False
+    if engine == "edge":
+        return True
+    if engine == "qwen":
+        return lang.qwen is not None
+    if engine == "espeech":
+        return code == "ru"
+    if engine == "zonos3":
+        return code in ("ru", "uk", "en", "fr", "de", "es", "pl")
+    return False
 
 
 def forced_engines() -> dict[str, str]:

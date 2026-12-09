@@ -57,7 +57,9 @@ def _floor_wav(cfg: Config, lang: str) -> Path | None:
     out = Path("work/.models") / f"floor_{lang}.wav"
     if out.exists():
         return out
-    t = derive(cfg.tts, engine="edge")
+    # engine_by_lang too: the language table forces ru/uk to cloning engines,
+    # and a floor voiced in the speaker's own clone would be no floor at all
+    t = derive(cfg.tts, engine="edge", engine_by_lang={lang: "edge"})
     try:
         synthesize(FLOOR_SENTENCES.get(lang, FLOOR_SENTENCES["en"]), lang, out, t,
                    retries=0)

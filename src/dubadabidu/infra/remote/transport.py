@@ -78,6 +78,9 @@ def _verify_ready(rp: Runpod, host: str, port: int, remote: str,
     for e in engines:
         if e == "edge":        # network service; no venv install to verify
             continue
+        if e in bootstrap.ENGINE_PYTHON:     # its own environment
+            checks.append(f"test -x {bootstrap.ENGINE_PYTHON[e]}")
+            continue
         mod = bootstrap.ENGINE_MODULE.get(e)
         if not mod:            # unknown engine — cannot prove anything
             return False

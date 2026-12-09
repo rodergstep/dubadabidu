@@ -321,7 +321,7 @@ def edge_fallback_langs(man: dict, langs: list[str], tts_cfg: Tts) -> list[str]:
     """edge_langs whose configured engine is NOT edge: edge stood in for the
     cloning engine (--engine edge, a fixture run), so the output validates
     plumbing only. Mux renames it and the review page banners it. A language
-    routed to edge on purpose (uk, by the language table or tts.engine_by_lang)
+    routed to edge on purpose (by tts.engine_by_lang)
     is the real dub."""
     return [lang for lang in edge_langs(man, langs)
             if resolve_engine(tts_cfg, lang) != "edge"]
@@ -346,7 +346,7 @@ def resolve_qwen_model(tts_cfg: Tts, lang: str) -> str:
 
 def resolve_engine(tts_cfg: Tts, lang: str) -> str:
     """Effective engine for a language: tts.engine_by_lang, else the language
-    table's forced engine (uk -> edge, core/languages.py), else tts.engine."""
+    table's forced engine (ru -> espeech, uk -> zonos3, core/languages.py), else tts.engine."""
     return ((tts_cfg.engine_by_lang or {}).get(lang) or forced_engine(lang)
             or tts_cfg.engine)
 
@@ -362,11 +362,12 @@ def synth_hash(text: str, lang: str, tts_cfg: Tts) -> str:
     re-synthesis. The engine is resolved per-language; extra keys are added
     ONLY for engines that use them, so pre-existing caches stay valid."""
     engine = resolve_engine(tts_cfg, lang)
+    ref_wav, ref_text = tts_cfg.reference(engine)
     # cfg_weight / exaggeration were CHATTERBOX knobs and left with it, but they
     # stay in the key at their old defaults so every previously cached take
     # keeps its hash. Removing them outright would silently invalidate every
     # seg/ cache for no benefit.
-    key_data = {"t": text, "l": lang, "ref": tts_cfg.reference_wav,
+    key_data = {"t": text, "l": lang, "ref": ref_wav,
                 "cfg": (tts_cfg.cfg_weight if tts_cfg.cfg_weight is not None
                         else LEGACY_CFG_WEIGHT),
                 "ex": (tts_cfg.exaggeration if tts_cfg.exaggeration is not None
@@ -412,6 +413,12 @@ def synth_hash(text: str, lang: str, tts_cfg: Tts) -> str:
     # accented audio would be served from the unaccented cache (and vice versa).
     if lang == "ru" and tts_cfg.ru_stress:
         key_data["rustress"] = NORM_VERSIONS.get("ru", 1)
+    if engine == "espeech":
+        # clones from audio AND transcript, and always reads RUAccent's marks
+        # (engines/tts/worker.prepare_text) whatever tts.ru_stress says
+        key_data["rt"] = ref_text
+        if lang == "ru":
+            key_data["rustress"] = NORM_VERSIONS.get("ru", 1)
     numv = NUM_VERSIONS.get(lang, 1)
     if numv > 1:
         key_data["numv"] = numv

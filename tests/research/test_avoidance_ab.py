@@ -65,6 +65,11 @@ def test_each_overlay_isolates_exactly_one_axis(path, axis):
     assert c[sec][key], f"{path} does not set its own axis"
     assert c["tts"].get("variant_label"), "rows would merge without a label"
     allowed = {"variant_label", key}
+    # the qwen pin (ru routes to espeech since §2.1u) is shared with the
+    # control, so it is not an axis — as long as both arms carry it
+    control = yaml.safe_load(config("config.exp.ru-control.yaml").read_text(encoding="utf-8"))
+    if c["tts"].get("engine_by_lang") == control["tts"].get("engine_by_lang"):
+        allowed.add("engine_by_lang")
     assert set(c["tts"]) <= allowed, f"{path} tts moves more than its axis"
 
 

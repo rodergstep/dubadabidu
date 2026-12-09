@@ -175,6 +175,29 @@ Qwen3-TTS with continuous batching, which suits our throughput-bound workload
 and would mean rewriting `engine_client`. Its Code2Wav stage also still
 serializes per request upstream (vllm-omni#3163).
 
+## ESpeech-TTS-1 (ru) and ZONOS3-Mini (uk) — blind-test winners, 2026-12-09
+
+Chosen by ear, not by the bake-off scorecard (FINDINGS §2.1u): ESpeech beat
+production qwen on Russian 16/20 and was never marked unusable; ZONOS3 beat
+edge-tts on Ukrainian 19/19. The language table routes ru -> `espeech` and
+uk -> `zonos3`; `tts.engine_by_lang` or `--engine` still override it.
+
+Neither fits the main venv, so each lives in its OWN environment on the pod and
+runs as one persistent worker process (`engines/tts/worker.py`, workers in
+`engines/tts/workers/`): the model loads once, each take is one JSON line each
+way. `runpod.engine_setup.{espeech,zonos3}` installs them:
+
+- **ESpeech-TTS-1 RL-V2** (`ESpeech/ESpeech-TTS-1_RL-V2`, F5-TTS) — Apache-2.0.
+  `/root/venvs/espeech`, `f5-tts==1.2.0`. Clones from the reference audio AND
+  its transcript (`tts.reference_text`), reference <= 12 s. Always reads
+  RUAccent's stress marks in its own "+" notation.
+- **ZONOS3-Mini** (`Zyphra/ZONOS3-Mini`, 0.9B) — weights Apache-2.0, runtime
+  repo MIT. `/root/zonos3`, a uv-locked checkout pinned at 77a3baf; ~9 GB of
+  weights on first use. Clones from audio alone. `espeak-ng` (GPL) is NOT
+  installed: its phonemizer group is opt-in.
+
+Neither runs on a Mac; `--engine edge` is the local fixture path.
+
 ## Running the bake-off
 
 ```bash
@@ -192,6 +215,7 @@ for the ear). A non-default checkpoint gets its own row (`+m:<name>`).
 
 ## License hygiene (unchanged)
 
-Qwen3-TTS is Apache-2.0; faster-qwen3-tts is MIT (commercial OK).
+Qwen3-TTS is Apache-2.0; faster-qwen3-tts is MIT (commercial OK). ESpeech-TTS-1
+and ZONOS3-Mini weights are Apache-2.0.
 XTTS-v2 (CPML) and Fish-Speech weights (CC-BY-NC) stay OUT. Verify any new
 candidate's license before first use.

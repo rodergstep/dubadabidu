@@ -168,7 +168,7 @@ def test_a_non_default_checkpoint_gets_its_own_variant_row():
     """PLAN_v0.5 P4: the ru-stress fine-tune must not overwrite the base
     model's row and audio (the control it is compared against)."""
     from dubadabidu.lab.bakeoff import variant_key
-    raw = {"engine": "qwen", "engine_by_lang": {}, "qwen_fast": True}
+    raw = {"engine": "qwen", "engine_by_lang": {"ru": "qwen"}, "qwen_fast": True}
     base = toy_tts(raw)
     ft = toy_tts(raw, qwen_model_dir="siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf")
     default = toy_tts(raw, qwen_model_dir="Qwen/Qwen3-TTS-12Hz-1.7B-Base")

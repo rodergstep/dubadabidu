@@ -9,6 +9,14 @@ Engines:
                The reusable clone prompt is built once per ref and cached.
                tts.qwen_fast routes through faster-qwen3-tts (CUDA graphs) —
                measured 14.0 -> 2.36 s/take, the PRODUCTION default.
+  espeech    — ESpeech-TTS-1 RL-V2 (F5-TTS, Apache-2.0), the ru voice since
+               2026-12-09: 16/20 blind wins over qwen, 0 unusable (§2.1u).
+               Always gets RUAccent's marks, in its own "+" notation.
+  zonos3     — ZONOS3-Mini (Zyphra, Apache-2.0 weights), the uk voice since
+               2026-12-09: 19/19 blind wins over edge (§2.1u). Clones from
+               the reference audio alone.
+               Both run in their OWN environment as a persistent worker
+               process (engines/tts/worker.py): neither fits the main venv.
   edge       — edge-tts 7.3.1, free MS neural voices, CPU-only, no cloning.
 
 REMOVED 2026-07-31 (git history has them all): cosyvoice never produced audio
@@ -22,7 +30,8 @@ actionable FileNotFoundError (which synthesize() re-raises without retry) when
 its package isn't importable.
 
 Per-language routing: tts.engine_by_lang maps a language to an engine, then
-the language table's forced engine applies (uk -> edge, core/languages.py),
+the language table's forced engine applies (ru -> espeech, uk -> zonos3,
+core/languages.py),
 then tts.engine (manifest.resolve_engine). The winning assignment
 is decided by the bake-off (qc/bakeoff.py), not by reputation.
 """
@@ -34,7 +43,7 @@ from pathlib import Path
 from dubadabidu.core.config.schema import Tts
 from dubadabidu.core.manifest import STRESS_TRAINED_MODELS, resolve_engine, resolve_qwen_model
 from dubadabidu.core.text_norm import localize_numbers, normalize_for_tts
-from dubadabidu.engines.tts import edge, qwen
+from dubadabidu.engines.tts import edge, qwen, worker
 
 log = logging.getLogger("dubadabidu.tts")
 
@@ -49,6 +58,8 @@ def engine_available(engine: str, t: Tts | None = None) -> bool:
     import importlib.util
     if engine == "edge":
         return True                      # network service, runs anywhere
+    if engine in worker.SPECS:
+        return worker.available(engine, t)
     if engine == "qwen":
         if importlib.util.find_spec("qwen_tts") is None:
             return False
@@ -69,6 +80,7 @@ def release_models() -> None:
     (qwen ~4 GB per worker) and a 16 GB card OOMs mid-comparison.
     The next synthesize() through a released engine just reloads it."""
     qwen.release()
+    worker.release()
 
 
 def _refuse_marks_on_untrained_model(tts_cfg: Tts, lang: str, engine: str) -> None:
@@ -93,7 +105,11 @@ def synthesize(text: str, lang: str, out: Path, tts_cfg: Tts,
     with the same input often fixes it — final quality gate is qc/backcheck)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     engine = resolve_engine(tts_cfg, lang)
-    fn = {"qwen": qwen._synth_qwen, "edge": edge._synth_edge}[engine]
+    if engine in worker.SPECS:
+        def fn(text: str, lang: str, out: Path, t: Tts) -> None:
+            worker.synth(engine, text, lang, out, t)
+    else:
+        fn = {"qwen": qwen._synth_qwen, "edge": edge._synth_edge}[engine]
     # ONE VENV since 2026-08-02. Per-engine venvs existed because four engines
     # had colliding pins (chatterbox hard-pinned torch 2.6.0 + numpy<2, voxcpm
     # wanted its own torch, cosyvoice needed setuptools<80 and a .pth hack), so
