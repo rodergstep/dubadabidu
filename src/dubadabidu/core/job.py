@@ -42,7 +42,7 @@ from dubadabidu.core.languages import sources, targets
 JOB_VERSION = 1
 # segment ids become file names (seg/<lang>/<id>_<hash>.wav), and job ids
 # become a work/ directory, so both are restricted to a safe alphabet
-_SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 class _Model(BaseModel):
@@ -74,8 +74,8 @@ class Segment(_Model):
 
     @model_validator(mode="after")
     def _shape(self) -> Segment:
-        if not _SAFE_ID.match(self.id):
-            raise ValueError(f"segment id {self.id!r} must match {_SAFE_ID.pattern}")
+        if not SAFE_ID.match(self.id):
+            raise ValueError(f"segment id {self.id!r} must match {SAFE_ID.pattern}")
         if self.end <= self.start:
             raise ValueError(f"segment {self.id}: end {self.end} <= start {self.start}")
         return self
@@ -107,8 +107,8 @@ class Job(_Model):
         if self.version != JOB_VERSION:
             raise ValueError(f"version {self.version} is not supported "
                              f"(this dubadabidu reads version {JOB_VERSION})")
-        if self.job_id is not None and not _SAFE_ID.match(self.job_id):
-            raise ValueError(f"job_id {self.job_id!r} must match {_SAFE_ID.pattern}")
+        if self.job_id is not None and not SAFE_ID.match(self.job_id):
+            raise ValueError(f"job_id {self.job_id!r} must match {SAFE_ID.pattern}")
         ids = [s.id for s in self.segments]
         if len(set(ids)) != len(ids):
             raise ValueError("segment ids are not unique")

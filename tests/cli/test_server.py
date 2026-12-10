@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""`dubadabidu serve`: the ElevenLabs-shaped local API, against a fake
+`dub` process (the dub itself has its own tests)."""
+from __future__ import annotations
+
+import json
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+from dubadabidu.cli import server as S
+from tests.core.test_job import GOOD
+
+KEY = "test-key"
+
+FAKE_DUB = r'''
+import json, sys, time
+from pathlib import Path
+job_path, events = sys.argv[2], sys.argv[4]
+job = json.loads(Path(job_path).read_text())
+def ev(**e):
+    with open(events, "a") as f:
+        f.write(json.dumps(e) + "\n")
+ev(event="job_start")
+ev(event="stage_start", stage="s4_synthesize")
+if job["source"]["media"].endswith("slow.m4a"):
+    time.sleep(30)
+if job["source"]["media"].endswith("fail.m4a"):
+    ev(event="job_failed", stage="s4_synthesize", error="engine exploded")
+    sys.exit(1)
+out = Path(job["options"]["output_dir"]); out.mkdir(parents=True, exist_ok=True)
+for lang in job["targets"]:
+    (out / f"dub_{lang}.m4a").write_bytes(b"AUDIO-" + lang.encode())
+    (out / f"subs_{lang}.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHi\n")
+(out / "result.json").write_text(json.dumps({"version": 1, "needs_review": 0}))
+ev(event="job_done", result=str(out / "result.json"), needs_review=0)
+'''
+
+
+@pytest.fixture
+def api(tmp_path: Path, monkeypatch):
+    fake = tmp_path / "fake_dub.py"
+    fake.write_text(FAKE_DUB, encoding="utf-8")
+    monkeypatch.setattr(S, "_probe", lambda media: {"content_type": "audio",
+                                                    "duration": 10.0})
+    store = S.Store(tmp_path / "work" / ".api" / "dubbing")
+    runner = S.Runner(store, [sys.executable, str(fake)])
+    a = S.Api(store, runner, KEY, origins=["tauri://localhost"])
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), S.make_handler(a))
+    runner.start()
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    yield f"http://127.0.0.1:{httpd.server_address[1]}", tmp_path
+    runner.stop()
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def call(base: str, method: str, path: str, body: object = None,
+         headers: dict[str, str] | None = None) -> tuple[int, bytes, dict]:
+    data = json.dumps(body).encode() if body is not None else None
+    h = {"xi-api-key": KEY, "Content-Type": "application/json", **(headers or {})}
+    req = urllib.request.Request(base + path, data=data, method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read(), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), dict(e.headers)
+
+
+def job(tmp: Path, name: str = "lesson.m4a") -> dict:
+    media = tmp / name
+    media.write_bytes(b"x")
+    data = json.loads(json.dumps(GOOD))
+    data["source"]["media"] = str(media)
+    data.pop("job_id")
+    return data
+
+
+def wait(base: str, dub_id: str, until: str = "dubbing") -> dict:
+    for _ in range(200):
+        _, body, _ = call(base, "GET", f"/v1/dubbing/{dub_id}")
+        st = json.loads(body)
+        if st["status"] != until:
+            return st
+        time.sleep(0.05)
+    raise AssertionError(f"still {until}: {st}")
+
+
+def test_a_dub_round_trip(api) -> None:
+    base, tmp = api
+    code, body, _ = call(base, "POST", "/v1/dubbing", job(tmp))
+    assert code == 200, body
+    created = json.loads(body)
+    assert created["expected_duration_sec"] == 20.0      # 10 s x 2 languages
+    st = wait(base, created["dubbing_id"])
+    assert st["status"] == "dubbed", st
+    assert st["target_languages"] == ["en", "ru"]
+    assert st["source_language"] == "uk"
+    assert st["media_metadata"] == {"content_type": "audio", "duration": 10.0}
+
+    dub = created["dubbing_id"]
+    code, audio, headers = call(base, "GET", f"/v1/dubbing/{dub}/audio/en")
+    assert (code, audio, headers["Content-Type"]) == (200, b"AUDIO-en", "audio/mp4")
+    code, srt, _ = call(base, "GET", f"/v1/dubbing/{dub}/transcript/ru?format_type=srt")
+    assert code == 200 and b"Hi" in srt
+    code, res, _ = call(base, "GET", f"/v1/dubbing/{dub}/result")
+    assert json.loads(res)["needs_review"] == 0
+    _, listing, _ = call(base, "GET", "/v1/dubbing")
+    assert [d["dubbing_id"] for d in json.loads(listing)["dubs"]] == [dub]
+
+
+def test_the_job_id_defaults_to_the_dub_id(api) -> None:
+    base, tmp = api
+    _, body, _ = call(base, "POST", "/v1/dubbing", job(tmp))
+    dub = json.loads(body)["dubbing_id"]
+    wait(base, dub)
+    saved = json.loads((tmp / "work/.api/dubbing" / dub / "job.json").read_text())
+    assert saved["job_id"] == dub
+    assert saved["options"]["output_dir"].endswith(f"{dub}/out")
+
+
+def test_a_failed_dub_reports_its_stage_and_error(api) -> None:
+    base, tmp = api
+    _, body, _ = call(base, "POST", "/v1/dubbing", job(tmp, "fail.m4a"))
+    st = wait(base, json.loads(body)["dubbing_id"])
+    assert st["status"] == "failed"
+    assert st["error"] == "engine exploded" and st["stage"] == "s4_synthesize"
+
+
+def test_an_invalid_job_is_a_422_with_locations(api) -> None:
+    base, tmp = api
+    bad = job(tmp)
+    bad["targets"]["en"].pop()
+    code, body, _ = call(base, "POST", "/v1/dubbing", bad)
+    assert code == 422
+    assert "missing ['s2']" in json.loads(body)["detail"][0]["msg"]
+    rel = job(tmp)
+    rel["source"]["media"] = "lesson.m4a"
+    code, body, _ = call(base, "POST", "/v1/dubbing", rel)
+    assert code == 422 and b"absolute" in body
+
+
+def test_delete_cancels_a_running_dub(api) -> None:
+    base, tmp = api
+    _, body, _ = call(base, "POST", "/v1/dubbing", job(tmp, "slow.m4a"))
+    dub = json.loads(body)["dubbing_id"]
+    for _ in range(100):                                 # until it is running
+        st = json.loads(call(base, "GET", f"/v1/dubbing/{dub}")[1])
+        if st.get("stage") == "s4_synthesize":
+            break
+        time.sleep(0.05)
+    assert st["queue_position"] == 0
+    assert call(base, "DELETE", f"/v1/dubbing/{dub}")[0] == 200
+    assert call(base, "GET", f"/v1/dubbing/{dub}")[0] == 404
+    # the next dub is not stuck behind the cancelled one
+    _, body, _ = call(base, "POST", "/v1/dubbing", job(tmp))
+    assert wait(base, json.loads(body)["dubbing_id"])["status"] == "dubbed"
+
+
+def test_requests_need_the_key(api) -> None:
+    base, _ = api
+    assert call(base, "GET", "/v1/dubbing", headers={"xi-api-key": "nope"})[0] == 401
+
+
+def test_browser_origins_are_refused_unless_allowed(api) -> None:
+    base, _ = api
+    assert call(base, "GET", "/v1/dubbing",
+                headers={"Origin": "https://evil.example"})[0] == 403
+    code, _, headers = call(base, "GET", "/v1/dubbing",
+                            headers={"Origin": "tauri://localhost"})
+    assert code == 200
+    assert headers["Access-Control-Allow-Origin"] == "tauri://localhost"
+
+
+def test_a_foreign_host_header_is_refused(api) -> None:
+    base, _ = api
+    assert call(base, "GET", "/v1/dubbing",
+                headers={"Host": "attacker.example:8765"})[0] == 403
+
+
+def test_unknown_ids_and_routes_are_404(api) -> None:
+    base, _ = api
+    assert call(base, "GET", "/v1/dubbing/../../etc")[0] == 404
+    assert call(base, "GET", "/v1/dubbing/nope")[0] == 404
+    assert call(base, "GET", "/v2/anything")[0] == 404
+
+
+def test_a_restarted_server_requeues_unfinished_dubs(tmp_path: Path) -> None:
+    store = S.Store(tmp_path / "dubbing")
+    d = store.dir("abc")
+    d.mkdir(parents=True)
+    store.put_status("abc", dubbing_id="abc", status="dubbing", created_at="1")
+    runner = S.Runner(store, [sys.executable, "-c", "import sys; sys.exit(3)"])
+    runner.start()
+    for _ in range(100):
+        if store.status("abc")["status"] != "dubbing":
+            break
+        time.sleep(0.05)
+    runner.stop()
+    st = store.status("abc")
+    assert st["status"] == "failed" and "code 3" in st["error"]
+
+
+def test_the_api_key_is_generated_once_and_private(tmp_path: Path) -> None:
+    k1 = S.api_key(tmp_path, {})
+    assert S.api_key(tmp_path, {}) == k1
+    assert (tmp_path / ".api_key").stat().st_mode & 0o077 == 0
+    assert S.api_key(tmp_path, {S.KEY_ENV: "from-env"}) == "from-env"

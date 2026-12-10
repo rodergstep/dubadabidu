@@ -10,6 +10,11 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
 ## [Unreleased]
 
 ### Added
+- `dubadabidu serve`: a local HTTP API shaped like ElevenLabs' dubbing API
+  (`POST /v1/dubbing`, status, `audio/{lang}`, `transcript/{lang}`, plus
+  `result` and `events`) over dub jobs. One dub at a time, each in its own
+  process; dubs persist under `work/.api/`. Requests need an `xi-api-key`;
+  browser origins are refused unless allowed with `--allow-origin`.
 - `dubadabidu dub <job.json>`: voices transcript and translations that a host
   app already approved (contract: `core/job.py`). Runs s1 and s4 to s7 (s8 with
   `options.mux`), never s2 or s3; writes `result.json` with per-segment fit,
