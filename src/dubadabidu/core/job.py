@@ -20,7 +20,8 @@ else.
                     "speaker": "guest"}],
       "targets": {"en": [{"id": "s1", "text": "Hi", "variants": ["Hi"]}]},
       "options": {"allow_llm_shorten": false, "mux": false,
-                  "output_dir": "/abs/out"}
+                  "output_dir": "/abs/out", "compute": "auto",
+                  "budget_usd": 5}
     }
 
 `variants` are optional, progressively shorter rewrites the fitter may use
@@ -37,6 +38,7 @@ import json
 import re
 from itertools import pairwise
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -106,6 +108,11 @@ class Options(_Model):
     allow_llm_shorten: bool = False
     mux: bool = False
     output_dir: str | None = None
+    # where s4+s5 (synthesis) run. auto: this machine when it has a CUDA GPU
+    # with gpu_min_vram_gb and every engine the job needs installed, else a
+    # rented Vast.ai instance (needs VAST_API_KEY and config.gpu.yaml).
+    compute: Literal["auto", "local", "remote"] = "auto"
+    budget_usd: float | None = Field(default=None, gt=0)   # remote only
 
 
 class Job(_Model):

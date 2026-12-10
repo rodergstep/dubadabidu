@@ -289,6 +289,15 @@ speaks the approved text and nothing else.
   Segments without a speaker use `voice`. The labels come from the host's
   diarization. Segments still must not overlap, so the host splits crosstalk
   into turns.
+- **Where synthesis runs:** `options.compute` is `auto` by default. Synthesis
+  runs on this machine when it has a CUDA GPU with at least 16 GB and every
+  engine the job needs installed; otherwise it goes to a rented Vast.ai
+  instance, the same way `remote run` does: s4 and s5 run on the pod, and
+  everything else runs here. Remote synthesis needs `VAST_API_KEY` and
+  `--overlay config.gpu.yaml`. `options.budget_usd` caps the rental, and
+  defaults to `remote.budget_usd`. `local` and `remote` force one or the
+  other. The job's voices are copied into `work/<job_id>/voices/` so the pod
+  receives them.
 - **Re-submits are incremental:** the same `job_id` reuses `work/<job_id>/`,
   so only segments whose text or timing changed are synthesized again.
 - **Progress:** `--events -` writes one JSON object per line to stdout

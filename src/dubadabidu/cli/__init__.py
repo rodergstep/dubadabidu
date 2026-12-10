@@ -114,7 +114,7 @@ def main() -> None:
         else:
             sink = None
         try:
-            path = job_flow.run(cfg, job, job_flow.Events(sink))
+            path = job_flow.run(cfg, job, job_flow.Events(sink), a.overlay or [])
         except subprocess.CalledProcessError as e:
             sys.exit(f"[dub] external command failed: {e}")
         print(f"[dub] {path}", file=sys.stderr)

@@ -10,6 +10,12 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
 ## [Unreleased]
 
 ### Added
+- Dub jobs choose where synthesis runs (`options.compute`: auto, local or
+  remote). auto stays on this machine when it has a 16 GB CUDA GPU and the
+  job's engines, and otherwise rents a Vast.ai instance for s4+s5 (with
+  `options.budget_usd`). Job voices are staged into `work/<job_id>/voices/`
+  and the job's config changes travel as `work/<job_id>/job.overlay.yaml`,
+  so the pod synthesizes exactly what a local run would.
 - Multi-speaker dub jobs: `speakers` maps a label to a voice and each segment
   may name its `speaker`. s4 and s5 synthesize a segment with its own
   `tts_overrides` (the cache key includes the voice), and `result.json`
