@@ -119,3 +119,13 @@ def test_segments_may_name_speakers_that_have_voices() -> None:
     data["segments"][0]["speaker"] = "host"
     with pytest.raises(J.JobError, match="no voice in speakers"):
         J.parse(data)
+
+
+def test_stem_paths_are_relative_to_the_job_file(tmp_path: Path) -> None:
+    data = copy.deepcopy(GOOD)
+    data["source"].update(voice="stems/voice.wav", background="/abs/music.wav")
+    f = tmp_path / "job.json"
+    f.write_text(json.dumps(data), encoding="utf-8")
+    job = J.load(f)
+    assert job.source.voice == str(tmp_path / "stems" / "voice.wav")
+    assert job.source.background == "/abs/music.wav"

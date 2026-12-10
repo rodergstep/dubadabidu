@@ -471,13 +471,17 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
                 if voices.get(vid) is None:
                     return self._error(422, f"voice {vid} is not in the "
                                             "library (POST /v1/voices/add)")
-            paths = [job.source.media, job.voice.reference_wav,
+            paths = [job.source.media, job.source.voice, job.source.background,
+                     job.voice.reference_wav,
                      *(v.reference_wav for v in job.speakers.values())]
             if any(p and not Path(p).is_absolute() for p in paths):
-                return self._error(422, "source.media and voice.reference_wav "
-                                        "must be absolute paths on this machine")
-            if not Path(job.source.media).is_file():
-                return self._error(422, f"source.media not found: {job.source.media}")
+                return self._error(422, "source.media, source.voice, source.background "
+                                        "and voice.reference_wav must be absolute "
+                                        "paths on this machine")
+            for field in ("media", "voice", "background"):
+                p = getattr(job.source, field)
+                if p and not Path(p).is_file():
+                    return self._error(422, f"source.{field} not found: {p}")
             try:
                 media = _probe(job.source.media)
             except (subprocess.CalledProcessError, ValueError):

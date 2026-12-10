@@ -311,3 +311,43 @@ def test_a_job_that_cannot_run_anywhere_says_why_in_the_events(
     last = json.loads(sink.getvalue().splitlines()[-1])
     assert last["event"] == "job_failed" and last["stage"] == "plan"
     assert "VAST_API_KEY" in last["error"]
+
+
+def test_editor_stems_replace_separation(tmp_path: Path) -> None:
+    (tmp_path / "voice.wav").write_bytes(b"v")
+    (tmp_path / "music.wav").write_bytes(b"m")
+    job = _job(tmp_path, source={"media": str(tmp_path / "lesson.m4a"), "language": "uk",
+                                 "voice": str(tmp_path / "voice.wav"),
+                                 "background": str(tmp_path / "music.wav")})
+    cmds: list[list[str]] = []
+    wd = tmp_path / "work" / "yt-abc_1"
+    assert W.stage_stems(job, wd, cmds.append) is True
+    # exactly the two files s1 checks before it separates
+    assert [c[5] for c in cmds] == [str(tmp_path / "voice.wav"), str(tmp_path / "music.wav")]
+    assert [c[-1] for c in cmds] == [str(wd / "vocals.wav"), str(wd / "background.wav")]
+
+
+def test_a_background_without_a_voice_stem_denoises_the_mix(tmp_path: Path) -> None:
+    (tmp_path / "music.wav").write_bytes(b"m")
+    job = _job(tmp_path, source={"media": str(tmp_path / "lesson.m4a"), "language": "uk",
+                                 "background": str(tmp_path / "music.wav")})
+    cmds: list[list[str]] = []
+    W.stage_stems(job, tmp_path / "wd", cmds.append)
+    assert cmds[0][5] == job.source.media and "afftdn=nf=-25" in cmds[0]
+
+
+def test_no_background_stem_leaves_separation_to_s1(tmp_path: Path) -> None:
+    cmds: list[list[str]] = []
+    assert W.stage_stems(_job(tmp_path), tmp_path / "wd", cmds.append) is False
+    assert cmds == []
+
+
+def test_a_missing_stem_fails_before_any_stage(tmp_path: Path, monkeypatch) -> None:
+    cfg = settings({"work_dir": str(tmp_path / "work")})
+    calls: list[str] = []
+    _fake_stages(monkeypatch, calls)
+    job = _job(tmp_path, source={"media": str(tmp_path / "lesson.m4a"), "language": "uk",
+                                 "background": str(tmp_path / "gone.wav")})
+    with pytest.raises(SystemExit, match="source.background not found"):
+        W.run(cfg, job, W.Events(None))
+    assert calls == []

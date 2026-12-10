@@ -11,7 +11,9 @@ else.
     {
       "version": 1,
       "job_id": "yt-dQw4w9WgXcQ",                  # optional; names work/<job_id>/
-      "source": {"media": "/abs/lesson.m4a", "language": "uk"},
+      "source": {"media": "/abs/lesson.m4a", "language": "uk",
+                 "voice": "/abs/voice.wav",          # optional stems from the
+                 "background": "/abs/music.wav"},    # editor; skip separation
       "voice": {"voice_id": "3f9a..."},           # optional; else tts.reference_wav
                                                   # (or reference_wav + reference_text)
       "speakers": {"guest": {"voice_id": "77b0..."}},   # optional, per speaker
@@ -23,6 +25,12 @@ else.
                   "output_dir": "/abs/out", "compute": "auto",
                   "budget_usd": 5}
     }
+
+`source.voice` and `source.background` are optional stems the creator
+exported from their editor: speech only, and music + sound effects. With
+`background`, s1 skips separation and the dub is mixed over that exact bed;
+`voice` (else a denoised full mix) becomes the vocals s1 would have made.
+Both must start at 0:00 and run the whole video.
 
 `variants` are optional, progressively shorter rewrites the fitter may use
 when the main text does not fit its slot; supply them already reviewed.
@@ -57,6 +65,8 @@ class _Model(BaseModel):
 class Source(_Model):
     media: str
     language: str
+    voice: str | None = None         # clean speech stem
+    background: str | None = None    # music + effects stem: no separation
 
     @model_validator(mode="after")
     def _known(self) -> Source:
@@ -194,7 +204,8 @@ def parse(data: dict) -> Job:
 
 
 def load(path: str | Path) -> Job:
-    """Parse a job file. Relative paths inside it (source.media, the
+    """Parse a job file. Relative paths inside it (source.media, .voice,
+    .background, the
     reference_wav of voice and speakers, options.output_dir) are relative to
     the file."""
     path = Path(path)
@@ -209,7 +220,9 @@ def load(path: str | Path) -> Job:
         return p if p is None or Path(p).is_absolute() else str(base / p)
 
     return job.model_copy(update={
-        "source": job.source.model_copy(update={"media": rel(job.source.media)}),
+        "source": job.source.model_copy(update={
+            "media": rel(job.source.media), "voice": rel(job.source.voice),
+            "background": rel(job.source.background)}),
         "voice": job.voice.model_copy(
             update={"reference_wav": rel(job.voice.reference_wav)}),
         "speakers": {k: v.model_copy(update={"reference_wav": rel(v.reference_wav)})
