@@ -1,0 +1,12 @@
+{
+  "detail": [
+    {
+      "loc": [
+        "segments",
+        1
+      ],
+      "msg": "Value error, segments s1 and s2 overlap",
+      "type": "value_error"
+    }
+  ]
+}

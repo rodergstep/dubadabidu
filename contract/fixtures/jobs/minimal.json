@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "job_id": "gf-vid_1-en",
+  "source": {
+    "media": "/abs/lesson.m4a",
+    "language": "uk"
+  },
+  "segments": [
+    {
+      "id": "s1",
+      "start": 0.0,
+      "end": 2.0,
+      "text": "Привіт"
+    },
+    {
+      "id": "s2",
+      "start": 2.5,
+      "end": 4.0,
+      "text": "Сьогодні пензлі"
+    }
+  ],
+  "targets": {
+    "en": [
+      {
+        "id": "s1",
+        "text": "Hi"
+      },
+      {
+        "id": "s2",
+        "text": "Today, brushes"
+      }
+    ]
+  },
+  "options": {
+    "allow_llm_shorten": false,
+    "mux": false,
+    "compute": "auto"
+  }
+}

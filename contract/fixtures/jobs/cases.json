@@ -1,0 +1,116 @@
+[
+  {
+    "file": "jobs/minimal.json",
+    "valid": true
+  },
+  {
+    "file": "jobs/full.json",
+    "valid": true,
+    "note": "every optional field"
+  },
+  {
+    "file": "jobs/touching.json",
+    "valid": true,
+    "note": "segments may touch"
+  },
+  {
+    "file": "jobs/wrong-version.json",
+    "valid": false,
+    "error": "is not supported"
+  },
+  {
+    "file": "jobs/overlap.json",
+    "valid": false,
+    "error": "overlap"
+  },
+  {
+    "file": "jobs/out-of-order.json",
+    "valid": false,
+    "error": "time order"
+  },
+  {
+    "file": "jobs/end-before-start.json",
+    "valid": false,
+    "error": "<= start"
+  },
+  {
+    "file": "jobs/negative-start.json",
+    "valid": false,
+    "error": "greater than or equal to 0"
+  },
+  {
+    "file": "jobs/duplicate-segment-id.json",
+    "valid": false,
+    "error": "not unique"
+  },
+  {
+    "file": "jobs/unsafe-segment-id.json",
+    "valid": false,
+    "error": "must match"
+  },
+  {
+    "file": "jobs/unsafe-job-id.json",
+    "valid": false,
+    "error": "must match"
+  },
+  {
+    "file": "jobs/target-missing-segment.json",
+    "valid": false,
+    "error": "missing ['s2']"
+  },
+  {
+    "file": "jobs/target-unknown-segment.json",
+    "valid": false,
+    "error": "unknown ['s9']"
+  },
+  {
+    "file": "jobs/target-empty-text.json",
+    "valid": false,
+    "error": "at least 1 character"
+  },
+  {
+    "file": "jobs/target-is-source.json",
+    "valid": false,
+    "error": "is the source language"
+  },
+  {
+    "file": "jobs/target-unknown-language.json",
+    "valid": false,
+    "error": "is not a target language"
+  },
+  {
+    "file": "jobs/source-unknown-language.json",
+    "valid": false,
+    "error": "is not a source language"
+  },
+  {
+    "file": "jobs/speaker-without-voice.json",
+    "valid": false,
+    "error": "no voice"
+  },
+  {
+    "file": "jobs/voice-id-and-wav.json",
+    "valid": false,
+    "error": "not both"
+  },
+  {
+    "file": "jobs/unknown-field.json",
+    "valid": false,
+    "error": "Extra inputs are not permitted"
+  },
+  {
+    "file": "jobs/no-segments.json",
+    "valid": false,
+    "error": "at least 1 item"
+  },
+  {
+    "file": "jobs/no-targets.json",
+    "valid": false,
+    "error": "at least 1 item"
+  },
+  {
+    "file": "jobs/bad-compute.json",
+    "valid": false,
+    "error": "Input should be"
+  }
+]

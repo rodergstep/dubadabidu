@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "job_id": "gf-vid_1-en",
+  "source": {
+    "media": "/abs/lesson.m4a",
+    "language": "uk",
+    "voice": "/abs/voice.wav",
+    "background": "/abs/music.wav"
+  },
+  "segments": [
+    {
+      "id": "s1",
+      "start": 0.0,
+      "end": 2.0,
+      "text": "Привіт"
+    },
+    {
+      "id": "s2",
+      "start": 2.5,
+      "end": 4.0,
+      "text": "Сьогодні пензлі",
+      "speaker": "spk_2"
+    }
+  ],
+  "targets": {
+    "en": [
+      {
+        "id": "s1",
+        "text": "Hi"
+      },
+      {
+        "id": "s2",
+        "text": "Today, brushes",
+        "variants": [
+          "Brushes today",
+          "Brushes"
+        ]
+      }
+    ],
+    "de": [
+      {
+        "id": "s1",
+        "text": "Hallo"
+      },
+      {
+        "id": "s2",
+        "text": "Heute Pinsel"
+      }
+    ]
+  },
+  "options": {
+    "allow_llm_shorten": false,
+    "mux": true,
+    "compute": "remote",
+    "budget_usd": 5
+  },
+  "voice": {
+    "voice_id": "3f9a0c"
+  },
+  "speakers": {
+    "spk_2": {
+      "voice_id": "77b0aa"
+    }
+  }
+}

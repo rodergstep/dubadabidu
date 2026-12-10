@@ -1,0 +1,45 @@
+{
+  "name": "dubadabidu",
+  "server_version": "1.1.0",
+  "api_version": "1.1",
+  "job_versions": [
+    1
+  ],
+  "result_versions": [
+    1
+  ],
+  "events_versions": [
+    1
+  ],
+  "languages": {
+    "source": [
+      "uk",
+      "ru"
+    ],
+    "target": [
+      "uk",
+      "ru",
+      "en",
+      "fr",
+      "de",
+      "es",
+      "pl"
+    ]
+  },
+  "features": [
+    "idempotency_key",
+    "progress",
+    "speakers",
+    "stems",
+    "variants",
+    "mux",
+    "compute",
+    "voice_library",
+    "result_segments"
+  ],
+  "limits": {
+    "max_body_bytes": 33554432,
+    "id_max_len": 64,
+    "concurrent_dubs": 1
+  }
+}

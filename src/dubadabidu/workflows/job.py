@@ -37,6 +37,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import IO
 
+from dubadabidu.core import dub_api
 from dubadabidu.core import manifest as M
 from dubadabidu.core.config.schema import Config, derive
 from dubadabidu.core.job import Job, Voice
@@ -49,7 +50,7 @@ log = logging.getLogger("dubadabidu.job")
 GPU_MIN_VRAM_GB = 16            # the Vast offer search's floor (config.gpu.yaml)
 POD_STAGES = ("s4_synthesize", "s5_fit")
 
-RESULT_VERSION = 1
+RESULT_VERSION = dub_api.RESULT_VERSION
 # fit verdicts a human should hear before the track is published: the dub
 # speaks a shorter variant, or did not fit its slot at all
 _REVIEW_FITS = ("shortened", "overflow")
@@ -202,9 +203,13 @@ def collect(cfg: Config, job: Job, video: str, out: Path) -> dict:
                 "engine": tr.get("synth_engine"),
                 "needs_review": review})
         langs[lang] = {"files": files, "summary": summary, "segments": segs}
-    return {"version": RESULT_VERSION, "job_id": job.job_id, "status": "done",
-            "source_language": job.source.language, "languages": langs,
-            "needs_review": needs_review}
+    result = {"version": RESULT_VERSION, "job_id": job.job_id, "status": "done",
+              "source_language": job.source.language, "languages": langs,
+              "needs_review": needs_review}
+    # the contract (core/dub_api.Result) is what hosts test against: never
+    # write a result.json that breaks it
+    dub_api.Result.model_validate(result)
+    return result
 
 
 def _cuda_vram_gb() -> float:

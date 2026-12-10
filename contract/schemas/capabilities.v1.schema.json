@@ -1,0 +1,77 @@
+{
+  "additionalProperties": true,
+  "description": "GET /v1/capabilities: read before sending a job.",
+  "properties": {
+    "api_version": {
+      "title": "Api Version",
+      "type": "string"
+    },
+    "events_versions": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Events Versions",
+      "type": "array"
+    },
+    "features": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Features",
+      "type": "array"
+    },
+    "job_versions": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Job Versions",
+      "type": "array"
+    },
+    "languages": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Languages",
+      "type": "object"
+    },
+    "limits": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Limits",
+      "type": "object"
+    },
+    "name": {
+      "const": "dubadabidu",
+      "default": "dubadabidu",
+      "title": "Name",
+      "type": "string"
+    },
+    "result_versions": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Result Versions",
+      "type": "array"
+    },
+    "server_version": {
+      "title": "Server Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "server_version",
+    "api_version",
+    "job_versions",
+    "result_versions",
+    "events_versions",
+    "languages",
+    "features",
+    "limits"
+  ],
+  "title": "Capabilities",
+  "type": "object"
+}

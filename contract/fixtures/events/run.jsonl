@@ -1,0 +1,7 @@
+{"event": "job_start", "ts": 1.0, "job_id": "gf-vid_1-en", "langs": ["en"], "stages": ["s1_extract", "s4_synthesize", "s5_fit", "s6_mix", "s7_subtitles"], "segments": 2, "synthesis": "remote", "separation": "stems"}
+{"event": "stage_start", "ts": 1.1, "stage": "s1_extract", "where": "local"}
+{"event": "stage_done", "ts": 2.0, "stage": "s1_extract", "seconds": 0.9}
+{"event": "stage_start", "ts": 2.1, "stage": "s4_synthesize+s5_fit", "where": "remote"}
+{"event": "stage_done", "ts": 9.0, "stage": "s4_synthesize+s5_fit", "seconds": 6.9}
+{"event": "future_event", "ts": 9.1, "anything": true}
+{"event": "job_done", "ts": 10.0, "result": "/abs/out/result.json", "needs_review": 1}

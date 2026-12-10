@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "job_id": "gf-vid_1-en",
+  "status": "done",
+  "source_language": "uk",
+  "languages": {
+    "en": {
+      "files": {
+        "audio": "/abs/out/dub_en.m4a",
+        "vocals": "/abs/out/dub_en_vocals.wav",
+        "subtitles": "/abs/out/subs_en.srt"
+      },
+      "summary": {
+        "ok": 1,
+        "stretched": 0,
+        "shortened": 1,
+        "overflow": 0
+      },
+      "segments": [
+        {
+          "id": "s1",
+          "speaker": null,
+          "fit": "squeezed",
+          "tempo": 1.0,
+          "spoken_text": "Hi",
+          "placed_start": 0.0,
+          "placed_end": 0.6,
+          "drift": 0.0,
+          "engine": "qwen",
+          "needs_review": false,
+          "future_field": 1
+        },
+        {
+          "id": "s2",
+          "speaker": "spk_2",
+          "fit": "shortened",
+          "tempo": 1.08,
+          "spoken_text": "Brushes",
+          "placed_start": 2.5,
+          "placed_end": 3.9,
+          "drift": 0.0,
+          "engine": "qwen",
+          "needs_review": true
+        }
+      ]
+    }
+  },
+  "needs_review": 1,
+  "future_top": {
+    "x": 1
+  }
+}

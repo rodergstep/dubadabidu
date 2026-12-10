@@ -5,8 +5,12 @@ A host app (artvision-intl first) talks to this instead of spawning the CLI
 itself. The routes and field names follow ElevenLabs where they mean the same
 thing, so a client written against one is easy to point at the other:
 
+    GET    /v1/capabilities                  -> versions, languages, features, limits
+                                             (core/dub_api.Capabilities); read first
     POST   /v1/dubbing                       body: a dub job (core/job.py), JSON
-                                             -> {"dubbing_id", "expected_duration_sec"}
+                                             header Idempotency-Key: optional
+                                             -> {"dubbing_id", "expected_duration_sec",
+                                                 "replayed"}
     GET    /v1/dubbing                       -> {"dubs": [status, ...]}
     GET    /v1/dubbing/{id}                  -> status (below)
     GET    /v1/dubbing/{id}/audio/{lang}     -> the dubbed track, audio/mp4 (m4a)
@@ -25,7 +29,22 @@ thing, so a client written against one is easy to point at the other:
     status = {"dubbing_id", "name", "status": "dubbing" | "dubbed" | "failed",
               "source_language", "target_languages", "created_at",
               "media_metadata": {"content_type", "duration"}, "error",
-              "stage", "queue_position"}
+              "stage", "queue_position",
+              "progress": {"stage", "stages_done", "stages_total"},
+              "idempotency_key", "job_sha256"}
+
+    errors = {"detail": {"status": <code>, "message"}}, code from
+             core/dub_api.ErrorCode; 422 validation errors answer
+             {"detail": [{"loc", "msg", "type"}]} instead
+
+The answers and result.json are published as JSON Schema in contract/
+(core/dub_api.py); hosts ignore fields they do not know.
+
+Idempotency. A host sends `Idempotency-Key: <its own id for this dub>` with
+POST /v1/dubbing. Sending the same key with the same job again (the answer
+was lost, the host restarted) returns the first dub with "replayed": true
+and queues nothing; the same key with a different job is a 409
+idempotency_conflict. Keys live as long as their dub (DELETE forgets both).
 
 Differences from ElevenLabs, on purpose:
 - The body is the job contract, not a multipart upload: the host owns the
@@ -47,6 +66,7 @@ Origin header are refused unless that origin was allowed with
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import hmac
 import json
 import logging
@@ -66,6 +86,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from pydantic import ValidationError
 
+from dubadabidu.core import dub_api as A
 from dubadabidu.core import job as J
 from dubadabidu.review import voices
 
@@ -76,6 +97,23 @@ KEY_FILE = ".api_key"
 MAX_BODY = 32 * 1024 * 1024          # a long lesson's job is a few MB of text
 VOICE_ADD_TIMEOUT_S = 900            # first use downloads Whisper and ECAPA
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
+IDEMPOTENCY_KEY_MAX = 255
+
+
+def server_version() -> str:
+    try:
+        from importlib.metadata import version
+        return version("dubadabidu")
+    except Exception:
+        return "unknown"
+
+
+def job_sha256(data: object) -> str:
+    """The job as the host sent it, canonically: same job, same hash,
+    whatever the key order or spacing."""
+    canon = json.dumps(data, ensure_ascii=False, sort_keys=True,
+                       separators=(",", ":"))
+    return hashlib.sha256(canon.encode()).hexdigest()
 
 
 def api_key(project_root: Path, env: dict[str, str]) -> str:
@@ -138,7 +176,8 @@ class Store:
             tmp.replace(p)
             return st
 
-    def create(self, job: J.Job, media: dict) -> str:
+    def create(self, job: J.Job, media: dict, idempotency_key: str | None = None,
+               sha256: str | None = None) -> str:
         dub_id = uuid.uuid4().hex[:20]
         d = self.dir(dub_id)
         d.mkdir(parents=True)
@@ -151,8 +190,12 @@ class Store:
         self.put_status(
             dub_id, dubbing_id=dub_id, name=job.job_id, status="dubbing",
             source_language=job.source.language, target_languages=job.langs,
-            created_at=_now(), media_metadata=media, error=None, stage="queued")
+            created_at=_now(), media_metadata=media, error=None, stage="queued",
+            idempotency_key=idempotency_key, job_sha256=sha256)
         return dub_id
+
+    def by_key(self, key: str) -> dict | None:
+        return next((s for s in self.all() if s.get("idempotency_key") == key), None)
 
     def all(self) -> list[dict]:
         out = []
@@ -210,7 +253,7 @@ class Runner:
             if dub_id in self._queue:
                 self._queue.remove(dub_id)
             if self._current and self._current[0] == dub_id:
-                self._current[1].kill()
+                _kill_tree(self._current[1])
 
     def _loop(self) -> None:
         while True:
@@ -230,8 +273,11 @@ class Runner:
                 "--events", str(d / "events.jsonl")]
         self.store.put_status(dub_id, stage="starting")
         with (d / "log.txt").open("ab") as logf:
+            # its own process group, so a cancel also stops the TTS workers
+            # and ffmpeg it started, not just the parent
             proc = subprocess.Popen(argv, stdout=logf, stderr=subprocess.STDOUT,
-                                    stdin=subprocess.DEVNULL)
+                                    stdin=subprocess.DEVNULL,
+                                    start_new_session=os.name == "posix")
             with self._cv:
                 self._current = (dub_id, proc)
             rc = proc.wait()
@@ -250,6 +296,37 @@ class Runner:
                                   stage=last.get("stage"))
 
 
+CANCEL_GRACE_S = 30.0
+
+
+def _kill_tree(proc: subprocess.Popen, grace_s: float = CANCEL_GRACE_S) -> None:
+    """Stop a dub process and everything it started, without blocking.
+    SIGTERM first, so `dub` runs its finally blocks (a rented GPU instance is
+    destroyed there; the reaper only acts at its deadline), then SIGKILL to
+    the whole group after `grace_s`."""
+    if os.name != "posix":
+        proc.kill()
+        return
+    import signal
+
+    def group(sig: int) -> None:
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    group(signal.SIGTERM)
+
+    def escalate() -> None:
+        try:
+            proc.wait(timeout=grace_s)
+        except subprocess.TimeoutExpired:
+            pass
+        group(signal.SIGKILL)       # leftovers of the group, or a hung parent
+
+    threading.Thread(target=escalate, name="dub-cancel", daemon=True).start()
+
+
 def _last_event(p: Path) -> dict:
     if not p.exists():
         return {}
@@ -258,6 +335,30 @@ def _last_event(p: Path) -> dict:
         return json.loads(lines[-1]) if lines else {}
     except json.JSONDecodeError:
         return {}
+
+
+def _progress(p: Path) -> dict | None:
+    """stages_done / stages_total from the event stream. A remote step
+    ("s4_synthesize+s5_fit") counts as the stages it covers."""
+    if not p.exists():
+        return None
+    total, done, stage = None, 0, None
+    for line in p.read_text(encoding="utf-8").splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        kind = ev.get("event")
+        if kind == "job_start" and isinstance(ev.get("stages"), list):
+            total, done = len(ev["stages"]) or None, 0
+        elif kind == "stage_start":
+            stage = ev.get("stage")
+        elif kind == "stage_done":
+            done += len(str(ev.get("stage", "")).split("+"))
+    if total is None and stage is None:
+        return None
+    return {"stage": stage, "stages_done": min(done, total or done),
+            "stages_total": total}
 
 
 def _current_stage(p: Path) -> str | None:
@@ -279,13 +380,16 @@ class Api:
         self.store, self.runner, self.key = store, runner, key
         self.origins = set(origins)
         self.hosts = _LOCAL_HOSTS | {host}
+        # one POST at a time between "is this key known" and "create it"
+        self.create_lock = threading.Lock()
 
     def status(self, dub_id: str) -> dict:
         st = self.store.status(dub_id)
+        events = self.store.dir(dub_id) / "events.jsonl"
         if st.get("status") == "dubbing":
             st["queue_position"] = self.runner.position(dub_id)
-            st["stage"] = _current_stage(self.store.dir(dub_id) / "events.jsonl") \
-                or st.get("stage")
+            st["stage"] = _current_stage(events) or st.get("stage")
+        st["progress"] = _progress(events)
         return st
 
 
@@ -323,28 +427,30 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             self._send(code, json.dumps(obj, ensure_ascii=False).encode(),
                        "application/json")
 
-        def _error(self, code: int, msg: str) -> None:
-            self._json(code, {"detail": {"status": HTTPStatus(code).phrase.lower()
-                                         .replace(" ", "_"), "message": msg}})
+        def _error(self, code: int, msg: str, status: str | None = None) -> None:
+            """status: a core/dub_api.ErrorCode; else the HTTP phrase."""
+            status = status or HTTPStatus(code).phrase.lower().replace(" ", "_")
+            self._json(code, {"detail": {"status": status, "message": msg}})
 
         def _file(self, p: Path, ctype: str) -> None:
             if not p.exists():
-                return self._error(404, "not produced (yet)")
+                return self._error(404, "not produced (yet)", "not_ready")
             self._send(200, p.read_bytes(), ctype,
                        {"Content-Disposition": f'attachment; filename="{p.name}"'})
 
         def _guard(self) -> bool:
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
             if host not in api.hosts:
-                self._error(403, "Host must be this machine")
+                self._error(403, "Host must be this machine", "forbidden")
                 return False
             origin = self.headers.get("Origin")
             if origin and origin not in api.origins:
-                self._error(403, f"origin {origin} is not allowed (--allow-origin)")
+                self._error(403, f"origin {origin} is not allowed (--allow-origin)",
+                            "forbidden")
                 return False
             got = self.headers.get("xi-api-key") or ""
             if not hmac.compare_digest(got.encode(), api.key.encode()):
-                self._error(401, "missing or wrong xi-api-key")
+                self._error(401, "missing or wrong xi-api-key", "unauthorized")
                 return False
             return True
 
@@ -356,11 +462,11 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
         def do_OPTIONS(self) -> None:          # CORS preflight for allowed origins
             origin = self.headers.get("Origin")
             if not origin or origin not in api.origins:
-                return self._error(403, "origin not allowed")
+                return self._error(403, "origin not allowed", "forbidden")
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE")
-            self.send_header("Access-Control-Allow-Headers", "xi-api-key, content-type")
+            self.send_header("Access-Control-Allow-Headers", "xi-api-key, content-type, idempotency-key")
             self.send_header("Content-Length", "0")
             self.end_headers()
 
@@ -368,6 +474,9 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             if not self._guard():
                 return
             parts, query = self._route()
+            if parts == ["v1", "capabilities"]:
+                return self._json(200, A.capabilities(server_version(), MAX_BODY)
+                                  .model_dump())
             if parts[:2] == ["v1", "voices"]:
                 return self._get_voices(parts[2:], query)
             if parts == ["v1", "dubbing"]:
@@ -375,7 +484,7 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
                                                  for s in api.store.all()]})
             if len(parts) < 3 or parts[:2] != ["v1", "dubbing"] \
                     or not api.store.exists(parts[2]):
-                return self._error(404, "no such dub")
+                return self._error(404, "no such dub", "not_found")
             dub_id, rest = parts[2], parts[3:]
             d = api.store.dir(dub_id)
             if not rest:
@@ -389,10 +498,10 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             if len(rest) == 2 and rest[0] == "transcript":
                 fmt = (query.get("format_type") or ["srt"])[0]
                 if fmt != "srt":
-                    return self._error(422, "format_type must be srt")
+                    return self._error(422, "format_type must be srt", "bad_format")
                 return self._file(d / "out" / f"subs_{rest[1]}.srt",
                                   "application/x-subrip; charset=utf-8")
-            return self._error(404, "no such route")
+            return self._error(404, "no such route", "not_found")
 
         def _get_voices(self, rest: list[str], query: dict) -> None:
             if not rest:
@@ -402,20 +511,21 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
                     text = voices.statement((query.get("name") or [""])[0],
                                             (query.get("language") or [""])[0])
                 except ValueError as e:
-                    return self._error(422, str(e))
+                    return self._error(422, str(e), "bad_body")
                 return self._json(200, {"text": text})
             v = voices.get(rest[0]) if len(rest) == 1 else None
-            return self._json(200, v) if v else self._error(404, "no such voice")
+            return self._json(200, v) if v else self._error(404, "no such voice", "not_found")
 
         def _body(self) -> object | None:
             n = int(self.headers.get("Content-Length") or 0)
             if n <= 0 or n > MAX_BODY:
-                self._error(413 if n else 422, "body must be JSON")
+                self._error(413 if n else 422, "body must be JSON",
+                            "body_too_large" if n else "bad_body")
                 return None
             try:
                 return json.loads(self.rfile.read(n))
             except json.JSONDecodeError as e:
-                self._error(422, f"body is not JSON: {e}")
+                self._error(422, f"body is not JSON: {e}", "bad_body")
                 return None
 
         def _add_voice(self) -> None:
@@ -427,7 +537,8 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             except ValidationError as e:
                 return self._json(422, {"detail": _validation_detail(e)})
             if not (Path(req.sample).is_absolute() and Path(req.consent).is_absolute()):
-                return self._error(422, "sample and consent must be absolute paths")
+                return self._error(422, "sample and consent must be absolute paths",
+                                   "bad_path")
             # the checks load Whisper and ECAPA: in their own process, like a dub
             with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
                                              encoding="utf-8") as fh:
@@ -437,7 +548,7 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
                                      capture_output=True, text=True,
                                      timeout=VOICE_ADD_TIMEOUT_S)
             except subprocess.TimeoutExpired:
-                return self._error(504, "the consent check timed out")
+                return self._error(504, "the consent check timed out", "timeout")
             finally:
                 os.unlink(fh.name)
             try:
@@ -450,7 +561,7 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
                 return self._json(422, {"detail": {"status": "consent_rejected",
                                                    "reasons": res["rejected"]}})
             return self._error(500, "the consent check failed: "
-                               + (out.stderr or out.stdout)[-800:])
+                               + (out.stderr or out.stdout)[-800:], "internal")
 
         def do_POST(self) -> None:
             if not self._guard():
@@ -459,7 +570,11 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             if parts == ["v1", "voices", "add"]:
                 return self._add_voice()
             if parts != ["v1", "dubbing"]:
-                return self._error(404, "no such route")
+                return self._error(404, "no such route", "not_found")
+            key = self.headers.get("Idempotency-Key")
+            if key is not None and not 0 < len(key) <= IDEMPOTENCY_KEY_MAX:
+                return self._error(422, "Idempotency-Key must be 1.."
+                                   f"{IDEMPOTENCY_KEY_MAX} characters", "bad_body")
             data = self._body()
             if data is None:
                 return
@@ -467,32 +582,52 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
                 job = J.Job.model_validate(data)
             except ValidationError as e:
                 return self._json(422, {"detail": _validation_detail(e)})
+            sha = job_sha256(data)
+            with api.create_lock:
+                return self._create(job, key, sha)
+
+        def _create(self, job: J.Job, key: str | None, sha: str) -> None:
+            if key is not None:
+                prior = api.store.by_key(key)
+                if prior is not None:
+                    if prior.get("job_sha256") != sha:
+                        return self._error(409, "this Idempotency-Key was used for "
+                                           "a different job", "idempotency_conflict")
+                    media = prior.get("media_metadata") or {}
+                    return self._json(200, A.Created(
+                        dubbing_id=prior["dubbing_id"], replayed=True,
+                        expected_duration_sec=round(float(media.get("duration", 0))
+                                                    * len(job.langs), 1)).model_dump())
             for vid in job.voice_ids():
                 if voices.get(vid) is None:
                     return self._error(422, f"voice {vid} is not in the "
-                                            "library (POST /v1/voices/add)")
+                                            "library (POST /v1/voices/add)",
+                                       "unknown_voice")
             paths = [job.source.media, job.source.voice, job.source.background,
                      job.voice.reference_wav,
                      *(v.reference_wav for v in job.speakers.values())]
             if any(p and not Path(p).is_absolute() for p in paths):
                 return self._error(422, "source.media, source.voice, source.background "
                                         "and voice.reference_wav must be absolute "
-                                        "paths on this machine")
+                                        "paths on this machine", "bad_path")
             for field in ("media", "voice", "background"):
                 p = getattr(job.source, field)
                 if p and not Path(p).is_file():
-                    return self._error(422, f"source.{field} not found: {p}")
+                    return self._error(422, f"source.{field} not found: {p}",
+                                       "media_not_found")
             try:
                 media = _probe(job.source.media)
             except (subprocess.CalledProcessError, ValueError):
-                return self._error(422, "source.media is not audio or video")
-            dub_id = api.store.create(job, media)
+                return self._error(422, "source.media is not audio or video",
+                                   "bad_media")
+            dub_id = api.store.create(job, media, key, sha)
             api.runner.submit(dub_id)
             # a rough hint, not a promise: synthesis is the long pole and
             # scales with speech per language
-            self._json(200, {"dubbing_id": dub_id,
-                             "expected_duration_sec": round(
-                                 media["duration"] * len(job.langs), 1)})
+            self._json(200, A.Created(
+                dubbing_id=dub_id,
+                expected_duration_sec=round(media["duration"] * len(job.langs), 1))
+                .model_dump())
 
         def do_DELETE(self) -> None:
             if not self._guard():
@@ -500,11 +635,11 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             parts, _ = self._route()
             if len(parts) == 3 and parts[:2] == ["v1", "voices"]:
                 if not voices.remove(parts[2]):
-                    return self._error(404, "no such voice")
+                    return self._error(404, "no such voice", "not_found")
                 return self._json(200, {"status": "ok"})
             if len(parts) != 3 or parts[:2] != ["v1", "dubbing"] \
                     or not api.store.exists(parts[2]):
-                return self._error(404, "no such dub")
+                return self._error(404, "no such dub", "not_found")
             api.runner.cancel(parts[2])    # first: kills a running dub
             api.store.delete(parts[2])
             self._json(200, {"status": "ok"})
