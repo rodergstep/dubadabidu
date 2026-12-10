@@ -179,3 +179,27 @@ def test_s5_variant_loop_is_lazy_not_a_comprehension():
         "s5 requests every variant eagerly again — s4 only pre-makes them up to "
         "the first that clears the bar")
     assert "for c in candidates[1:]:" in src, "expected the lazy ladder loop"
+
+
+def test_a_segment_with_its_own_voice_is_synthesized_in_it(bed, monkeypatch):
+    """Multi-speaker jobs put a voice on the segment (u.tts_overrides): s4 must
+    hand THAT reference to the engine, and key the cache on it."""
+    cfg, video = bed
+    man = M.load(cfg, video)
+    man["utterances"][0]["tts_overrides"] = {"reference_wav": "/v/guest.wav",
+                                             "reference_text": "g",
+                                             "engine_reference": {}}
+    M.save(cfg, video, man)
+    refs: list[str] = []
+
+    def fake(text, lang, out, t, **kw):
+        refs.append(t.reference_wav)
+        _wav(Path(out), 4.0)
+        return 4.0
+
+    monkeypatch.setattr(S4, "synth_best_of", fake)
+    S4.run(cfg, video, ["en"])
+    assert refs == ["/v/guest.wav"]
+    synth = M.load(cfg, video)["utterances"][0]["tr"]["en"]["synth"]
+    plain = M.synth_hash("the long primary line", "en", cfg.tts)
+    assert plain not in synth, "the cache key ignored the segment's voice"

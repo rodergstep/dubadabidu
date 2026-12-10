@@ -53,7 +53,9 @@ def run(cfg: Config, video: str, langs: list[str]) -> None:
             tr = u["tr"].get(lang)
             if not tr or not tr.get("text"):
                 raise SystemExit(f"{u['id']} missing {lang} translation — run s3.")
-            tu = t
+            # a multi-speaker job (workflows/job.py) gives a segment its
+            # speaker's voice; synth_hash keys on it, so caches stay per voice
+            tu = derive(t, **u["tts_overrides"]) if u.get("tts_overrides") else t
             h = M.synth_hash(tr["text"], lang, tu)
             out = seg_dir / f"{u['id']}_{h}.wav"
             fresh = not out.exists()

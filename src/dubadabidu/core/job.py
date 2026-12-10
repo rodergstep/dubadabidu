@@ -14,7 +14,10 @@ else.
       "source": {"media": "/abs/lesson.m4a", "language": "uk"},
       "voice": {"voice_id": "3f9a..."},           # optional; else tts.reference_wav
                                                   # (or reference_wav + reference_text)
-      "segments": [{"id": "s1", "start": 0.0, "end": 2.4, "text": "Привіт"}],
+      "speakers": {"guest": {"voice_id": "77b0..."}},   # optional, per speaker
+      "segments": [{"id": "s1", "start": 0.0, "end": 2.4, "text": "Привіт"},
+                   {"id": "s2", "start": 2.6, "end": 4.0, "text": "Добрий день",
+                    "speaker": "guest"}],
       "targets": {"en": [{"id": "s1", "text": "Hi", "variants": ["Hi"]}]},
       "options": {"allow_llm_shorten": false, "mux": false,
                   "output_dir": "/abs/out"}
@@ -82,6 +85,7 @@ class Segment(_Model):
     start: float = Field(ge=0)
     end: float
     text: str
+    speaker: str | None = None     # a key of Job.speakers; None = Job.voice
 
     @model_validator(mode="after")
     def _shape(self) -> Segment:
@@ -109,6 +113,10 @@ class Job(_Model):
     job_id: str | None = None
     source: Source
     voice: Voice = Field(default_factory=Voice)
+    # speaker label -> voice, for segments that name a speaker. Labels come
+    # from the host's diarization; segments of different speakers still must
+    # not overlap (the dub is one timeline), so the host splits crosstalk.
+    speakers: dict[str, Voice] = Field(default_factory=dict)
     segments: list[Segment] = Field(min_length=1)
     targets: dict[str, list[TargetSegment]] = Field(min_length=1)
     options: Options = Field(default_factory=Options)
@@ -120,6 +128,14 @@ class Job(_Model):
                              f"(this dubadabidu reads version {JOB_VERSION})")
         if self.job_id is not None and not SAFE_ID.match(self.job_id):
             raise ValueError(f"job_id {self.job_id!r} must match {SAFE_ID.pattern}")
+        for label in self.speakers:
+            if not SAFE_ID.match(label):
+                raise ValueError(f"speaker {label!r} must match {SAFE_ID.pattern}")
+        unknown = sorted({s.speaker for s in self.segments
+                          if s.speaker is not None and s.speaker not in self.speakers})
+        if unknown:
+            raise ValueError(f"segments name speakers with no voice in "
+                             f"speakers: {unknown}")
         ids = [s.id for s in self.segments]
         if len(set(ids)) != len(ids):
             raise ValueError("segment ids are not unique")
@@ -146,6 +162,11 @@ class Job(_Model):
                     f"missing {sorted(missing)}, unknown {sorted(extra)}")
         return self
 
+    def voice_ids(self) -> list[str]:
+        """Every library voice the job uses."""
+        return [v.voice_id for v in (self.voice, *self.speakers.values())
+                if v.voice_id]
+
     @property
     def langs(self) -> list[str]:
         return list(self.targets)
@@ -166,8 +187,9 @@ def parse(data: dict) -> Job:
 
 
 def load(path: str | Path) -> Job:
-    """Parse a job file. Relative paths inside it (source.media,
-    voice.reference_wav, options.output_dir) are relative to the file."""
+    """Parse a job file. Relative paths inside it (source.media, the
+    reference_wav of voice and speakers, options.output_dir) are relative to
+    the file."""
     path = Path(path)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -183,5 +205,7 @@ def load(path: str | Path) -> Job:
         "source": job.source.model_copy(update={"media": rel(job.source.media)}),
         "voice": job.voice.model_copy(
             update={"reference_wav": rel(job.voice.reference_wav)}),
+        "speakers": {k: v.model_copy(update={"reference_wav": rel(v.reference_wav)})
+                     for k, v in job.speakers.items()},
         "options": job.options.model_copy(
             update={"output_dir": rel(job.options.output_dir)})})

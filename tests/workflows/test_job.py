@@ -175,3 +175,23 @@ def test_a_library_voice_resolves_to_its_sample(tmp_path: Path, monkeypatch) -> 
     man = W.build_manifest(job, 5.0, None)
     assert seen == ["0123456789abcdef"]
     assert man["tts_overrides"]["reference_wav"] == "/lib/x/sample.wav"
+
+
+def test_each_speaker_gets_its_own_voice(tmp_path: Path) -> None:
+    data = json.loads(json.dumps(GOOD))
+    data["source"]["media"] = str(tmp_path / "m.m4a")
+    data["speakers"] = {"guest": {"reference_wav": "/v/guest.wav",
+                                  "reference_text": "g"}}
+    data["segments"][1]["speaker"] = "guest"
+    man = W.build_manifest(J.parse(data), 5.0, None)
+    host, guest = man["utterances"]
+    assert "tts_overrides" not in host and "speaker" not in host
+    assert guest["speaker"] == "guest"
+    assert guest["tts_overrides"]["reference_wav"] == "/v/guest.wav"
+    assert guest["tts_overrides"]["engine_reference"] == {}
+    # re-assigning a segment to another speaker drops its takes
+    for tr in guest["tr"].values():
+        tr["takes"] = [{"path": "x"}]
+    data["segments"][1].pop("speaker")
+    again = W.build_manifest(J.parse(data), 5.0, man)
+    assert "takes" not in again["utterances"][1]["tr"]["en"]

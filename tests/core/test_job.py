@@ -107,3 +107,15 @@ def test_load_reports_an_unreadable_file(tmp_path: Path) -> None:
 def test_a_voice_comes_from_the_library_or_a_clip_not_both() -> None:
     msg = bad(lambda d: d.update(voice={"voice_id": "abc", "reference_wav": "/x.wav"}))
     assert "not both" in msg
+
+
+def test_segments_may_name_speakers_that_have_voices() -> None:
+    data = copy.deepcopy(GOOD)
+    data["speakers"] = {"guest": {"voice_id": "0123456789abcdef"}}
+    data["segments"][1]["speaker"] = "guest"
+    job = J.parse(data)
+    assert job.segments[1].speaker == "guest"
+    assert job.voice_ids() == ["0123456789abcdef"]
+    data["segments"][0]["speaker"] = "host"
+    with pytest.raises(J.JobError, match="no voice in speakers"):
+        J.parse(data)

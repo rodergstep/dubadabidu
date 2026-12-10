@@ -467,10 +467,12 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
                 job = J.Job.model_validate(data)
             except ValidationError as e:
                 return self._json(422, {"detail": _validation_detail(e)})
-            if job.voice.voice_id and voices.get(job.voice.voice_id) is None:
-                return self._error(422, f"voice {job.voice.voice_id} is not in "
-                                        "the library (POST /v1/voices/add)")
-            paths = [job.source.media, job.voice.reference_wav]
+            for vid in job.voice_ids():
+                if voices.get(vid) is None:
+                    return self._error(422, f"voice {vid} is not in the "
+                                            "library (POST /v1/voices/add)")
+            paths = [job.source.media, job.voice.reference_wav,
+                     *(v.reference_wav for v in job.speakers.values())]
             if any(p and not Path(p).is_absolute() for p in paths):
                 return self._error(422, "source.media and voice.reference_wav "
                                         "must be absolute paths on this machine")

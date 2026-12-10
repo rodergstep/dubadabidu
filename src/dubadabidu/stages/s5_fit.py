@@ -79,7 +79,9 @@ def run(cfg: Config, video: str, langs: list[str]) -> None:
                 u["start"], prev_end, next_start, drift_max,
                 0.0 if last else min_gap, hard_end=man["duration"])
             candidates = [tr["text"]] + tr.get("variants", [])
-            tu = t
+            # a multi-speaker job (workflows/job.py) gives a segment its
+            # speaker's voice; synth_hash keys on it, so caches stay per voice
+            tu = derive(t, **u["tts_overrides"]) if u.get("tts_overrides") else t
 
             def seg_wav(text: str) -> Path:
                 h = M.synth_hash(text, lang, tu)
