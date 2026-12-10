@@ -12,8 +12,8 @@ else.
       "version": 1,
       "job_id": "yt-dQw4w9WgXcQ",                  # optional; names work/<job_id>/
       "source": {"media": "/abs/lesson.m4a", "language": "uk"},
-      "voice": {"reference_wav": "/abs/me.wav",    # optional; else tts.reference_wav
-                "reference_text": "..."},
+      "voice": {"voice_id": "3f9a..."},           # optional; else tts.reference_wav
+                                                  # (or reference_wav + reference_text)
       "segments": [{"id": "s1", "start": 0.0, "end": 2.4, "text": "Привіт"}],
       "targets": {"en": [{"id": "s1", "text": "Hi", "variants": ["Hi"]}]},
       "options": {"allow_llm_shorten": false, "mux": false,
@@ -62,8 +62,19 @@ class Source(_Model):
 
 
 class Voice(_Model):
+    """Whose voice the dub speaks in. Nothing: the project's configured voice
+    (tts.reference_wav, the owner's). voice_id: a voice from the library,
+    which holds that speaker's recorded consent (review/voices.py).
+    reference_wav: a clip given directly, which skips the library."""
+    voice_id: str | None = None
     reference_wav: str | None = None
     reference_text: str | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> Voice:
+        if self.voice_id and self.reference_wav:
+            raise ValueError("give voice.voice_id or voice.reference_wav, not both")
+        return self
 
 
 class Segment(_Model):

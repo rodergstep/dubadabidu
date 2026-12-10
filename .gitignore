@@ -49,3 +49,4 @@ FIXES.md
 # committed test fixtures (the media patterns above would ignore them)
 !tests/fixtures/**
 .api_key
+voices/

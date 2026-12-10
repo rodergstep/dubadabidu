@@ -13,7 +13,7 @@ def build_parser() -> argparse.ArgumentParser:
                                     "evaluate", "review", "tune", "prep",
                                     "preamble", "batch", "autopilot",
                                     "verdicts", "bakeoff", "remote", "refit",
-                                    "migrate", "dub", "serve"])
+                                    "migrate", "dub", "serve", "voices"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--langs", default=None)
     ap.add_argument("--from", dest="from_stage", default="s1_extract",

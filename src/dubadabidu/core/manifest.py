@@ -94,6 +94,7 @@ class Utterance(TypedDict, total=False):
 class TtsOverrides(TypedDict, total=False):
     reference_wav: str
     reference_text: str
+    engine_reference: dict      # {} = every engine clones from reference_wav
 
 
 class Manifest(TypedDict, total=False):

@@ -219,6 +219,8 @@ dubadabidu qc | report | evaluate | review <video>
 dubadabidu verdicts <video> <export.json>  write review-page verdicts back
 dubadabidu dub <job.json> [--events -]     voice text another app already approved (see below)
 dubadabidu serve [--port 8765]             the same, as a local HTTP API shaped like ElevenLabs'
+dubadabidu voices list | add <req.json> | rm <id> | statement <name> <lang>
+                                           the consent-gated voice library (see below)
 dubadabidu batch [video...]                per-video × per-language matrix
 dubadabidu autopilot <video...>            spec-driven accept/fix loop (docs/AUTOPILOT.md)
 dubadabidu refit                           propose qc weights from your ratings (never applies them)
@@ -320,6 +322,33 @@ two with little change:
   for example `--allow-origin tauri://localhost`.
 - **Settings:** `--overlay`, `--engine`, `--config` and `--project` given to
   `serve` apply to every dub it runs.
+
+### Other people's voices: the consent gate
+
+The configured voice (`tts.reference_wav`) is the project owner's. Anyone
+else's voice enters the library, `voices/` in the project (git ignores it),
+only with a recorded consent from that person:
+
+1. They record a **sample** of 6 to 12 seconds, and you write down its exact
+   transcript. One clip serves every engine; ESpeech caps it at 12 s.
+2. They read the **consent statement** aloud, recorded separately.
+   `dubadabidu voices statement "Olena" uk` prints it (uk, ru or en):
+   > Я, Olena, даю згоду на створення синтетичної копії мого голосу в dubadabidu для озвучення мого власного контенту.
+3. `dubadabidu voices add req.json`, where `req.json` is
+   `{"name", "language", "sample", "sample_text", "consent"}`. Whisper checks
+   the consent recording says the statement (WER at most 0.25), and ECAPA checks
+   that both recordings are the same speaker (cosine at least 0.50). If either
+   fails, nothing is stored and the reasons are printed. If both pass, the
+   recordings, their SHA-256 and the scores are stored with the voice.
+
+A job then names `"voice": {"voice_id": "..."}`. Each dub re-checks the
+recordings' hashes, and every engine clones from the voice's own sample: a
+configured `tts.engine_reference` is ignored, so ESpeech can't fall back to
+the owner's clip. The API has the same operations under `/v1/voices`.
+
+This stops casual misuse, such as cloning someone from a downloaded clip. It
+does not prove identity: someone who can record the person reading the
+statement passes it.
 
 ## Configuration
 

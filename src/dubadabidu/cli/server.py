@@ -15,6 +15,13 @@ thing, so a client written against one is easy to point at the other:
     GET    /v1/dubbing/{id}/events           -> the JSON-lines progress so far
     DELETE /v1/dubbing/{id}                  cancel (if running) and forget
 
+    GET    /v1/voices                        -> {"voices": [record, ...]}
+    GET    /v1/voices/statement?name=&language=  -> {"text": what to read for consent}
+    GET    /v1/voices/{voice_id}             -> record
+    POST   /v1/voices/add                    body: review/voices.VoiceRequest, JSON
+                                             -> record, or 422 with the reasons
+    DELETE /v1/voices/{voice_id}             forget the voice and its recordings
+
     status = {"dubbing_id", "name", "status": "dubbing" | "dubbed" | "failed",
               "source_language", "target_languages", "created_at",
               "media_metadata": {"content_type", "duration"}, "error",
@@ -48,6 +55,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import uuid
 from collections.abc import Sequence
@@ -59,12 +67,14 @@ from urllib.parse import parse_qs, urlsplit
 from pydantic import ValidationError
 
 from dubadabidu.core import job as J
+from dubadabidu.review import voices
 
 log = logging.getLogger("dubadabidu.serve")
 
 KEY_ENV = "DUBADABIDU_API_KEY"
 KEY_FILE = ".api_key"
 MAX_BODY = 32 * 1024 * 1024          # a long lesson's job is a few MB of text
+VOICE_ADD_TIMEOUT_S = 900            # first use downloads Whisper and ECAPA
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
 
 
@@ -358,6 +368,8 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             if not self._guard():
                 return
             parts, query = self._route()
+            if parts[:2] == ["v1", "voices"]:
+                return self._get_voices(parts[2:], query)
             if parts == ["v1", "dubbing"]:
                 return self._json(200, {"dubs": [api.status(s["dubbing_id"])
                                                  for s in api.store.all()]})
@@ -382,22 +394,82 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
                                   "application/x-subrip; charset=utf-8")
             return self._error(404, "no such route")
 
+        def _get_voices(self, rest: list[str], query: dict) -> None:
+            if not rest:
+                return self._json(200, {"voices": voices.all_voices()})
+            if rest == ["statement"]:
+                try:
+                    text = voices.statement((query.get("name") or [""])[0],
+                                            (query.get("language") or [""])[0])
+                except ValueError as e:
+                    return self._error(422, str(e))
+                return self._json(200, {"text": text})
+            v = voices.get(rest[0]) if len(rest) == 1 else None
+            return self._json(200, v) if v else self._error(404, "no such voice")
+
+        def _body(self) -> object | None:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > MAX_BODY:
+                self._error(413 if n else 422, "body must be JSON")
+                return None
+            try:
+                return json.loads(self.rfile.read(n))
+            except json.JSONDecodeError as e:
+                self._error(422, f"body is not JSON: {e}")
+                return None
+
+        def _add_voice(self) -> None:
+            data = self._body()
+            if data is None:
+                return
+            try:
+                req = voices.VoiceRequest.model_validate(data)
+            except ValidationError as e:
+                return self._json(422, {"detail": _validation_detail(e)})
+            if not (Path(req.sample).is_absolute() and Path(req.consent).is_absolute()):
+                return self._error(422, "sample and consent must be absolute paths")
+            # the checks load Whisper and ECAPA: in their own process, like a dub
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
+                                             encoding="utf-8") as fh:
+                fh.write(req.model_dump_json())
+            try:
+                out = subprocess.run([*api.runner.cli, "voices", "add", fh.name],
+                                     capture_output=True, text=True,
+                                     timeout=VOICE_ADD_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                return self._error(504, "the consent check timed out")
+            finally:
+                os.unlink(fh.name)
+            try:
+                res = json.loads(out.stdout)
+            except json.JSONDecodeError:
+                res = None
+            if out.returncode == 0 and isinstance(res, dict):
+                return self._json(200, res)
+            if out.returncode == 2 and isinstance(res, dict):
+                return self._json(422, {"detail": {"status": "consent_rejected",
+                                                   "reasons": res["rejected"]}})
+            return self._error(500, "the consent check failed: "
+                               + (out.stderr or out.stdout)[-800:])
+
         def do_POST(self) -> None:
             if not self._guard():
                 return
             parts, _ = self._route()
+            if parts == ["v1", "voices", "add"]:
+                return self._add_voice()
             if parts != ["v1", "dubbing"]:
                 return self._error(404, "no such route")
-            n = int(self.headers.get("Content-Length") or 0)
-            if n <= 0 or n > MAX_BODY:
-                return self._error(413 if n else 422, "body must be a JSON dub job")
+            data = self._body()
+            if data is None:
+                return
             try:
-                data = json.loads(self.rfile.read(n))
                 job = J.Job.model_validate(data)
-            except json.JSONDecodeError as e:
-                return self._error(422, f"body is not JSON: {e}")
             except ValidationError as e:
                 return self._json(422, {"detail": _validation_detail(e)})
+            if job.voice.voice_id and voices.get(job.voice.voice_id) is None:
+                return self._error(422, f"voice {job.voice.voice_id} is not in "
+                                        "the library (POST /v1/voices/add)")
             paths = [job.source.media, job.voice.reference_wav]
             if any(p and not Path(p).is_absolute() for p in paths):
                 return self._error(422, "source.media and voice.reference_wav "
@@ -420,6 +492,10 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             if not self._guard():
                 return
             parts, _ = self._route()
+            if len(parts) == 3 and parts[:2] == ["v1", "voices"]:
+                if not voices.remove(parts[2]):
+                    return self._error(404, "no such voice")
+                return self._json(200, {"status": "ok"})
             if len(parts) != 3 or parts[:2] != ["v1", "dubbing"] \
                     or not api.store.exists(parts[2]):
                 return self._error(404, "no such dub")
