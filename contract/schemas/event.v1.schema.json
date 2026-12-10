@@ -1,0 +1,39 @@
+{
+  "additionalProperties": true,
+  "description": "One JSON line. Known events: job_start {job_id, langs, stages,\nsegments, synthesis, separation}, stage_start {stage, where},\nstage_done {stage, seconds}, job_done {result, needs_review},\njob_failed {stage, error}. A host ignores events it does not know.",
+  "properties": {
+    "event": {
+      "title": "Event",
+      "type": "string"
+    },
+    "stage": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stage"
+    },
+    "ts": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ts"
+    }
+  },
+  "required": [
+    "event"
+  ],
+  "title": "Event",
+  "type": "object"
+}

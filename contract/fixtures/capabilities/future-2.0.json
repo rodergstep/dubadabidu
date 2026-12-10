@@ -1,0 +1,24 @@
+{
+  "name": "dubadabidu",
+  "server_version": "3.0.0",
+  "api_version": "2.0",
+  "job_versions": [
+    2
+  ],
+  "result_versions": [
+    2
+  ],
+  "events_versions": [
+    2
+  ],
+  "languages": {
+    "source": [
+      "uk"
+    ],
+    "target": [
+      "en"
+    ]
+  },
+  "features": [],
+  "limits": {}
+}

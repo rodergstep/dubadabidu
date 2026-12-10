@@ -1,0 +1,274 @@
+{
+  "$defs": {
+    "Options": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_llm_shorten": {
+          "default": false,
+          "title": "Allow Llm Shorten",
+          "type": "boolean"
+        },
+        "budget_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Usd"
+        },
+        "compute": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "local",
+            "remote"
+          ],
+          "title": "Compute",
+          "type": "string"
+        },
+        "mux": {
+          "default": false,
+          "title": "Mux",
+          "type": "boolean"
+        },
+        "output_dir": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Dir"
+        }
+      },
+      "title": "Options",
+      "type": "object"
+    },
+    "Segment": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "speaker": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "start",
+        "end",
+        "text"
+      ],
+      "title": "Segment",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "background": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Background"
+        },
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "media": {
+          "title": "Media",
+          "type": "string"
+        },
+        "voice": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voice"
+        }
+      },
+      "required": [
+        "media",
+        "language"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "TargetSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "variants": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Variants",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "TargetSegment",
+      "type": "object"
+    },
+    "Voice": {
+      "additionalProperties": false,
+      "description": "Whose voice the dub speaks in. Nothing: the project's configured voice\n(tts.reference_wav, the owner's). voice_id: a voice from the library,\nwhich holds that speaker's recorded consent (review/voices.py).\nreference_wav: a clip given directly, which skips the library.",
+      "properties": {
+        "reference_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Text"
+        },
+        "reference_wav": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Wav"
+        },
+        "voice_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voice Id"
+        }
+      },
+      "title": "Voice",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Id"
+    },
+    "options": {
+      "$ref": "#/$defs/Options"
+    },
+    "segments": {
+      "items": {
+        "$ref": "#/$defs/Segment"
+      },
+      "minItems": 1,
+      "title": "Segments",
+      "type": "array"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "speakers": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Voice"
+      },
+      "title": "Speakers",
+      "type": "object"
+    },
+    "targets": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/$defs/TargetSegment"
+        },
+        "type": "array"
+      },
+      "minProperties": 1,
+      "title": "Targets",
+      "type": "object"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "voice": {
+      "$ref": "#/$defs/Voice"
+    }
+  },
+  "required": [
+    "version",
+    "source",
+    "segments",
+    "targets"
+  ],
+  "title": "Job",
+  "type": "object"
+}

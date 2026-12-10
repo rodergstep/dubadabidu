@@ -107,6 +107,14 @@ def main() -> None:
         if len(a.rest) != 1:
             ap.error("dub takes exactly one job file")
         job = job_contract.load(a.rest[0])
+        # `serve` cancels a dub with SIGTERM: turn it into an exception so
+        # the finally blocks run (a rented GPU is destroyed there, not left
+        # billing until the reaper's deadline). SIGKILL follows if it hangs.
+        import signal
+
+        def _terminate(signum: int, frame: object) -> None:
+            raise SystemExit(f"[dub] cancelled (signal {signum})")
+        signal.signal(signal.SIGTERM, _terminate)
         if a.events == "-":
             sink = job_flow.events_to_stdout()
         elif a.events:

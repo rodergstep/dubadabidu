@@ -1,0 +1,24 @@
+{
+  "dubbing_id": "a1b2c3d4e5f6a7b8c9d0",
+  "name": "gf-vid_1-en",
+  "status": "dubbed",
+  "source_language": "uk",
+  "target_languages": [
+    "en"
+  ],
+  "created_at": "2026-12-10T15:00:00+00:00",
+  "media_metadata": {
+    "content_type": "video",
+    "duration": 612.4
+  },
+  "error": null,
+  "stage": "done",
+  "queue_position": null,
+  "progress": {
+    "stage": "s7_subtitles",
+    "stages_done": 6,
+    "stages_total": 6
+  },
+  "idempotency_key": "dub_abc",
+  "job_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+}

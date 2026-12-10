@@ -1,0 +1,193 @@
+{
+  "$defs": {
+    "MediaMetadata": {
+      "additionalProperties": true,
+      "properties": {
+        "content_type": {
+          "enum": [
+            "audio",
+            "video"
+          ],
+          "title": "Content Type",
+          "type": "string"
+        },
+        "duration": {
+          "title": "Duration",
+          "type": "number"
+        }
+      },
+      "required": [
+        "content_type",
+        "duration"
+      ],
+      "title": "MediaMetadata",
+      "type": "object"
+    },
+    "Progress": {
+      "additionalProperties": true,
+      "description": "How far a running dub is: stages come from the job_start event.",
+      "properties": {
+        "stage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stage"
+        },
+        "stages_done": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Stages Done",
+          "type": "integer"
+        },
+        "stages_total": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stages Total"
+        }
+      },
+      "title": "Progress",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "properties": {
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "dubbing_id": {
+      "title": "Dubbing Id",
+      "type": "string"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "idempotency_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+    },
+    "job_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Sha256"
+    },
+    "media_metadata": {
+      "$ref": "#/$defs/MediaMetadata"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
+    },
+    "progress": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Progress"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "queue_position": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Queue Position"
+    },
+    "source_language": {
+      "title": "Source Language",
+      "type": "string"
+    },
+    "stage": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stage"
+    },
+    "status": {
+      "enum": [
+        "dubbing",
+        "dubbed",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "target_languages": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Target Languages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "dubbing_id",
+    "status",
+    "source_language",
+    "target_languages",
+    "created_at",
+    "media_metadata"
+  ],
+  "title": "Status",
+  "type": "object"
+}

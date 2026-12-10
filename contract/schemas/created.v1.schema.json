@@ -1,0 +1,24 @@
+{
+  "additionalProperties": true,
+  "properties": {
+    "dubbing_id": {
+      "title": "Dubbing Id",
+      "type": "string"
+    },
+    "expected_duration_sec": {
+      "title": "Expected Duration Sec",
+      "type": "number"
+    },
+    "replayed": {
+      "default": false,
+      "title": "Replayed",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "dubbing_id",
+    "expected_duration_sec"
+  ],
+  "title": "Created",
+  "type": "object"
+}

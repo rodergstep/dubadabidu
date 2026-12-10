@@ -1,0 +1,6 @@
+{
+  "detail": {
+    "status": "idempotency_conflict",
+    "message": "this Idempotency-Key was used for a different job"
+  }
+}

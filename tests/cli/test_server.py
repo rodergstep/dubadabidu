@@ -261,3 +261,123 @@ def test_a_refused_consent_is_a_422_with_reasons(api) -> None:
     assert code == 422
     assert json.loads(body)["detail"] == {"status": "consent_rejected",
                                           "reasons": ["does not read the statement"]}
+
+
+# ---- contract 1.1: capabilities, idempotency, error codes, progress ----
+
+def test_capabilities_answer_the_contract(api) -> None:
+    from dubadabidu.core import dub_api as A
+    base, _ = api
+    code, body, _ = call(base, "GET", "/v1/capabilities")
+    assert code == 200
+    caps = A.Capabilities.model_validate(json.loads(body))
+    assert caps.job_versions == [1] and "idempotency_key" in caps.features
+
+
+def test_an_idempotency_key_replays_the_same_dub(api) -> None:
+    base, tmp = api
+    data = job(tmp)
+    h = {"Idempotency-Key": "dub_abc"}
+    code, body, _ = call(base, "POST", "/v1/dubbing", data, h)
+    first = json.loads(body)
+    assert code == 200 and first["replayed"] is False
+    # same job, keys in another order: still the same request
+    again = json.loads(json.dumps(data, sort_keys=True))
+    code, body, _ = call(base, "POST", "/v1/dubbing", again, h)
+    second = json.loads(body)
+    assert code == 200 and second["replayed"] is True
+    assert second["dubbing_id"] == first["dubbing_id"]
+    _, listing, _ = call(base, "GET", "/v1/dubbing")
+    assert len(json.loads(listing)["dubs"]) == 1
+    st = wait(base, first["dubbing_id"])
+    assert st["idempotency_key"] == "dub_abc" and len(st["job_sha256"]) == 64
+
+
+def test_an_idempotency_key_reused_for_another_job_is_a_conflict(api) -> None:
+    base, tmp = api
+    h = {"Idempotency-Key": "dub_abc"}
+    assert call(base, "POST", "/v1/dubbing", job(tmp), h)[0] == 200
+    other = job(tmp)
+    other["targets"]["en"][0]["text"] = "Hello"
+    code, body, _ = call(base, "POST", "/v1/dubbing", other, h)
+    assert code == 409
+    assert json.loads(body)["detail"]["status"] == "idempotency_conflict"
+
+
+def test_a_deleted_dub_frees_its_key(api) -> None:
+    base, tmp = api
+    h = {"Idempotency-Key": "k1"}
+    first = json.loads(call(base, "POST", "/v1/dubbing", job(tmp), h)[1])["dubbing_id"]
+    wait(base, first)
+    assert call(base, "DELETE", f"/v1/dubbing/{first}")[0] == 200
+    code, body, _ = call(base, "POST", "/v1/dubbing", job(tmp), h)
+    assert code == 200 and json.loads(body)["dubbing_id"] != first
+
+
+@pytest.mark.parametrize(("path", "code", "status"), [
+    ("/v1/dubbing/nope", 404, "not_found"),
+    ("/v1/nothing", 404, "not_found"),
+    ("/v1/voices/nope", 404, "not_found"),
+])
+def test_errors_carry_a_stable_code(api, path: str, code: int, status: str) -> None:
+    base, _ = api
+    got, body, _ = call(base, "GET", path)
+    assert got == code
+    assert json.loads(body)["detail"]["status"] == status
+
+
+def test_a_missing_key_is_unauthorized(api) -> None:
+    base, _ = api
+    req = urllib.request.Request(base + "/v1/dubbing", method="GET")
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req, timeout=5)
+    assert e.value.code == 401
+    assert json.loads(e.value.read())["detail"]["status"] == "unauthorized"
+
+
+def test_a_missing_media_file_is_media_not_found(api) -> None:
+    base, tmp = api
+    data = job(tmp)
+    data["source"]["media"] = str(tmp / "gone.m4a")
+    code, body, _ = call(base, "POST", "/v1/dubbing", data)
+    assert code == 422
+    assert json.loads(body)["detail"]["status"] == "media_not_found"
+
+
+def test_a_file_not_produced_yet_is_not_ready(api) -> None:
+    base, tmp = api
+    dub = json.loads(call(base, "POST", "/v1/dubbing", job(tmp, "slow.m4a"))[1])["dubbing_id"]
+    code, body, _ = call(base, "GET", f"/v1/dubbing/{dub}/audio/en")
+    assert code == 404 and json.loads(body)["detail"]["status"] == "not_ready"
+    call(base, "DELETE", f"/v1/dubbing/{dub}")
+
+
+def test_progress_counts_stages_from_the_events(tmp_path: Path) -> None:
+    from tests.paths import REPO
+    p = REPO / "contract/fixtures/events/run.jsonl"
+    # 5 stages, s1 done, then one remote step covering s4 and s5
+    assert S._progress(p) == {"stage": "s4_synthesize+s5_fit", "stages_done": 3,
+                              "stages_total": 5}
+    assert S._progress(tmp_path / "none.jsonl") is None
+
+
+def test_status_answers_validate_against_the_contract(api) -> None:
+    from dubadabidu.core import dub_api as A
+    base, tmp = api
+    dub = json.loads(call(base, "POST", "/v1/dubbing", job(tmp))[1])["dubbing_id"]
+    st = wait(base, dub)
+    A.Status.model_validate(st)
+    assert st["progress"]["stage"] == "s4_synthesize"
+
+
+def test_cancel_stops_the_whole_process_group(api) -> None:
+    base, tmp = api
+    dub = json.loads(call(base, "POST", "/v1/dubbing", job(tmp, "slow.m4a"))[1])["dubbing_id"]
+    for _ in range(100):
+        if json.loads(call(base, "GET", f"/v1/dubbing/{dub}")[1]).get("stage") == "s4_synthesize":
+            break
+        time.sleep(0.05)
+    t0 = time.monotonic()
+    assert call(base, "DELETE", f"/v1/dubbing/{dub}")[0] == 200
+    assert time.monotonic() - t0 < 2          # does not wait for the grace period
+    assert call(base, "GET", f"/v1/dubbing/{dub}")[0] == 404

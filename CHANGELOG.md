@@ -10,6 +10,22 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
 ## [Unreleased]
 
 ### Added
+- The dubbing contract is published and tested from both sides
+  (`contract/`, `core/dub_api.py`): JSON Schemas for the job, result.json,
+  status, capabilities, events and errors, plus shared fixtures a host app
+  runs against its own code. `result.json` is validated against its schema
+  before it is written.
+- `serve` API 1.1: `GET /v1/capabilities` (supported versions, languages,
+  features, limits); `Idempotency-Key` on `POST /v1/dubbing` (a repeated
+  request returns the first dub, a reused key with another job is a 409);
+  `status.progress` (stages done / total); a stable `detail.status` code on
+  every error.
+
+### Changed
+- Cancelling a dub (`DELETE /v1/dubbing/{id}`) stops its whole process group
+  with SIGTERM, then SIGKILL after 30 s, and `dub` turns SIGTERM into a clean
+  exit, so a rented GPU is destroyed at once instead of at the reaper's
+  deadline, and TTS workers no longer outlive a cancel.
 - Dub jobs choose where synthesis runs (`options.compute`: auto, local or
   remote). auto stays on this machine when it has a 16 GB CUDA GPU and the
   job's engines, and otherwise rents a Vast.ai instance for s4+s5 (with

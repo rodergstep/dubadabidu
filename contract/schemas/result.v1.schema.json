@@ -1,0 +1,188 @@
+{
+  "$defs": {
+    "ResultLanguage": {
+      "additionalProperties": true,
+      "properties": {
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "object"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/ResultSegment"
+          },
+          "title": "Segments",
+          "type": "array"
+        },
+        "summary": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Summary",
+          "type": "object"
+        }
+      },
+      "required": [
+        "files",
+        "summary",
+        "segments"
+      ],
+      "title": "ResultLanguage",
+      "type": "object"
+    },
+    "ResultSegment": {
+      "additionalProperties": true,
+      "properties": {
+        "drift": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drift"
+        },
+        "engine": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Engine"
+        },
+        "fit": {
+          "title": "Fit",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "needs_review": {
+          "title": "Needs Review",
+          "type": "boolean"
+        },
+        "placed_end": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Placed End"
+        },
+        "placed_start": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Placed Start"
+        },
+        "speaker": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker"
+        },
+        "spoken_text": {
+          "title": "Spoken Text",
+          "type": "string"
+        },
+        "tempo": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tempo"
+        }
+      },
+      "required": [
+        "id",
+        "fit",
+        "spoken_text",
+        "needs_review"
+      ],
+      "title": "ResultSegment",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "properties": {
+    "job_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Id"
+    },
+    "languages": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ResultLanguage"
+      },
+      "title": "Languages",
+      "type": "object"
+    },
+    "needs_review": {
+      "minimum": 0,
+      "title": "Needs Review",
+      "type": "integer"
+    },
+    "source_language": {
+      "title": "Source Language",
+      "type": "string"
+    },
+    "status": {
+      "const": "done",
+      "title": "Status",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "status",
+    "source_language",
+    "languages",
+    "needs_review"
+  ],
+  "title": "Result",
+  "type": "object"
+}
