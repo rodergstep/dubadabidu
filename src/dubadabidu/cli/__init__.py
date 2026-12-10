@@ -8,6 +8,7 @@
   dubadabidu stage s3_translate input/a.mp4
   dubadabidu qc input/a.mp4
   dubadabidu report input/a.mp4              # per-language fit/QC summary table
+  dubadabidu dub job.json --events -         # voice approved text (core/job.py)
 """
 from __future__ import annotations
 import logging, subprocess, sys
@@ -85,6 +86,24 @@ def main() -> None:
     if not a.rest:
         ap.error("missing video path(s)")
 
+    if a.cmd == "dub":  # dub <job.json>: voice text another app approved
+        from dubadabidu.core import job as job_contract
+        from dubadabidu.workflows import job as job_flow
+        if len(a.rest) != 1:
+            ap.error("dub takes exactly one job file")
+        job = job_contract.load(a.rest[0])
+        if a.events == "-":
+            sink = job_flow.events_to_stdout()
+        elif a.events:
+            sink = open(a.events, "a", encoding="utf-8", buffering=1)
+        else:
+            sink = None
+        try:
+            path = job_flow.run(cfg, job, job_flow.Events(sink))
+        except subprocess.CalledProcessError as e:
+            sys.exit(f"[dub] external command failed: {e}")
+        print(f"[dub] {path}", file=sys.stderr)
+        return
     if a.cmd == "report":
         for v in a.rest:
             report(cfg, v)

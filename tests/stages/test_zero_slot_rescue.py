@@ -137,3 +137,27 @@ def test_a_real_slot_still_gets_the_rescue(zero_slot, stubs, monkeypatch):
     assert stubs["shorten"], "the rescue is gone for slots where it works"
     assert stubs["shorten"][0] > 0, "a real slot must yield a positive budget"
     assert M.load(cfg, video)["utterances"][0]["tr"]["en"]["fit"] != "overflow"
+
+
+def test_llm_shorten_off_flags_overflow_instead_of_rewriting(
+        zero_slot, stubs, monkeypatch):
+    """fit.llm_shorten: false (what a dub job sets, core/job.py): the text is
+    human-approved upstream, so the rescue must not put unreviewed wording in
+    the audio. The same real slot that gets rescued above stays overflow."""
+    cfg, video, wd = zero_slot
+    cfg = cfg.model_copy(update={"fit": cfg.fit.model_copy(
+        update={"llm_shorten": False})})
+    man = M.load(cfg, video)
+    man["utterances"][0]["start"] = 0.0
+    man["utterances"][0]["end"] = 4.0
+    (wd / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+
+    def long_synth(text, lang, out, t, **kw):
+        stubs["synth"].append(text)
+        _wav(Path(out), 30.0)
+        return 4.0
+
+    monkeypatch.setattr(S5, "synth_best_of", long_synth)
+    S5.run(cfg, video, ["en"])
+    assert stubs["shorten"] == []
+    assert M.load(cfg, video)["utterances"][0]["tr"]["en"]["fit"] == "overflow"

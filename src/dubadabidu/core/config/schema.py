@@ -126,6 +126,11 @@ class Fit(_Block):
     stretcher: Literal["auto", "rubberband", "atempo"] = "auto"
     drift_max_s: Number
     min_gap_s: Number
+    # s5's emergency rescue asks the translation LLM for NEW, shorter wording
+    # when no supplied variant fits. A dub job (core/job.py) turns it off by
+    # default: there the text is human-approved upstream, and an unreviewed
+    # rewrite must not reach the audio. The segment is flagged overflow instead.
+    llm_shorten: bool = True
 
 
 class SegmentNorm(_Block):
