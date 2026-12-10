@@ -261,6 +261,28 @@ def plan_compute(cfg: Config, job: Job, env: dict[str, str] | None = None,
     return "remote"
 
 
+def stage_stems(job: Job, wd: Path,
+                run: Callable[[list[str]], object] = subprocess.check_call) -> bool:
+    """Write the job's editor stems where s1 caches its separation
+    (work/<job>/vocals.wav + background.wav), so s1 skips BS-RoFormer and s6
+    mixes the dub over the creator's own music and effects. Rewritten on every
+    submit, since the host may have replaced a stem. Returns whether it ran:
+    without `source.background` s1 separates as usual."""
+    src = job.source
+    if not src.background:
+        return False
+    wd.mkdir(parents=True, exist_ok=True)
+    ff = ["ffmpeg", "-y", "-v", "error", "-i"]
+    # the formats s1 itself writes: 16 kHz mono vocals (for ASR), bed at 44.1k
+    if src.voice:
+        run([*ff, src.voice, "-vn", "-ac", "1", "-ar", "16000", str(wd / "vocals.wav")])
+    else:
+        run([*ff, src.media, "-vn", "-af", "afftdn=nf=-25", "-ac", "1",
+             "-ar", "16000", str(wd / "vocals.wav")])
+    run([*ff, src.background, "-vn", "-ar", "44100", str(wd / "background.wav")])
+    return True
+
+
 def stage_voices(man: dict, wd: Path) -> None:
     """Copy every reference clip the manifest names into work/<job>/voices/,
     named by content, and point the manifest at the copy. The GPU instance
@@ -325,8 +347,10 @@ def run(cfg: Config, job: Job, events: Events,
     emitting job_failed. `overlays` are the caller's, forwarded to a GPU
     instance if synthesis goes there."""
     media = job.source.media
-    if not Path(media).exists():
-        raise SystemExit(f"source.media not found: {media}")
+    for field, p in (("media", media), ("voice", job.source.voice),
+                     ("background", job.source.background)):
+        if p and not Path(p).exists():
+            raise SystemExit(f"source.{field} not found: {p}")
     if job.options.mux and not _has_video(media):
         raise SystemExit("options.mux needs a video file; source.media has no "
                          "video stream")
@@ -343,6 +367,7 @@ def run(cfg: Config, job: Job, events: Events,
         old = json.loads(mp.read_text(encoding="utf-8"))
     man = build_manifest(job, _duration(media), old)
     stage_voices(man, M.video_workdir(cfg, video))
+    stems = stage_stems(job, M.video_workdir(cfg, video))
     M.save(cfg, video, man)
 
     names = [n for n in STAGES if n != "s8_mux" or job.options.mux]
@@ -357,7 +382,8 @@ def run(cfg: Config, job: Job, events: Events,
         steps.append((name, (lambda n=name: STAGES[n](cfg, video, job.langs)), "local"))
 
     events.emit("job_start", job_id=job.job_id, langs=job.langs, stages=names,
-                segments=len(job.segments), synthesis=where)
+                segments=len(job.segments), synthesis=where,
+                separation="stems" if stems else "auto")
     for name, step, at in steps:
         events.emit("stage_start", stage=name, where=at)
         t0 = time.monotonic()
