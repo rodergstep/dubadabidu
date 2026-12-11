@@ -89,7 +89,7 @@ def test_a_tampered_recording_blocks_the_voice(tmp_path, req) -> None:
     rec = V.add(cfg, req, tmp_path, checks())
     sample = tmp_path / "voices" / rec["voice_id"] / "sample.wav"
     sample.write_bytes(sample.read_bytes() + b"\0")
-    with pytest.raises(SystemExit, match="changed since consent"):
+    with pytest.raises(SystemExit, match="changed since it was checked"):
         V.resolve(rec["voice_id"], tmp_path)
 
 
@@ -100,3 +100,54 @@ def test_remove_deletes_the_recordings(tmp_path, req) -> None:
     assert not (tmp_path / "voices" / rec["voice_id"]).exists()
     assert not V.remove(rec["voice_id"], tmp_path)
     assert V.get("../../etc", tmp_path) is None
+
+
+# ---- owner voices: several clips, no consent recording -----------------------
+
+def _owner(tmp_path: Path, n: int = 3) -> V.OwnerVoiceRequest:
+    return V.OwnerVoiceRequest(name="Roman", language="uk", clips=[
+        V.OwnerClip(file=_tone(tmp_path / f"o{i}.wav"), text=f"речення {i}")
+        for i in range(n)])
+
+
+def test_an_owner_voice_keeps_every_clip_and_clones_from_the_first(tmp_path) -> None:
+    cfg = settings({"work_dir": str(tmp_path / "work")})
+    rec = V.add_owner(cfg, _owner(tmp_path), tmp_path, checks(sim=0.9))
+    d = tmp_path / "voices" / rec["voice_id"]
+    assert rec["category"] == "owner" and "consent" not in rec
+    assert [c["file"] for c in rec["clips"]] == ["sample.wav", "clip_01.wav", "clip_02.wav"]
+    assert rec["clips"][0]["similarity"] == 1.0 and rec["clips"][1]["similarity"] == 0.9
+    assert V.resolve(rec["voice_id"], tmp_path) == {
+        "reference_wav": str((d / "sample.wav").resolve()),
+        "reference_text": "речення 0", "engine_reference": {}}
+
+
+@pytest.mark.parametrize("kw,reason", [
+    ({"sim": 0.3}, "does not sound like the main clip"),
+    ({"dur": 3.0}, "it must be 6-12 s"),
+])
+def test_an_owner_voice_with_a_bad_clip_stores_nothing(tmp_path, kw, reason) -> None:
+    cfg = settings({"work_dir": str(tmp_path / "work")})
+    with pytest.raises(V.Rejected) as e:
+        V.add_owner(cfg, _owner(tmp_path), tmp_path, checks(**kw))
+    assert any(reason in r for r in e.value.reasons)
+    assert V.all_voices(tmp_path) == []
+
+
+def test_an_owner_voice_refuses_missing_clips_and_too_many(tmp_path) -> None:
+    cfg = settings({"work_dir": str(tmp_path / "work")})
+    req = _owner(tmp_path, 1)
+    bad = req.model_copy(update={"clips": [V.OwnerClip(file=str(tmp_path / "no.wav"), text="x")]})
+    with pytest.raises(V.Rejected, match="not found"):
+        V.add_owner(cfg, bad, tmp_path, checks())
+    with pytest.raises(ValueError):
+        _owner(tmp_path, V.MAX_OWNER_CLIPS + 1)
+
+
+def test_a_tampered_owner_clip_blocks_the_voice(tmp_path) -> None:
+    cfg = settings({"work_dir": str(tmp_path / "work")})
+    rec = V.add_owner(cfg, _owner(tmp_path), tmp_path, checks())
+    clip = tmp_path / "voices" / rec["voice_id"] / "clip_02.wav"
+    clip.write_bytes(clip.read_bytes() + b"\0")
+    with pytest.raises(SystemExit, match="changed since"):
+        V.resolve(rec["voice_id"], tmp_path)

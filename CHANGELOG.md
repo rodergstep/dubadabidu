@@ -20,6 +20,13 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   request returns the first dub, a reused key with another job is a 409);
   `status.progress` (stages done / total); a stable `detail.status` code on
   every error.
+- `serve` API 1.2: owner voices. `POST /v1/voices/owner` (and
+  `dubadabidu voices add-owner`) saves the project owner's own voice from
+  1-12 clips of their recordings, no consent recording; every clip must
+  sound like the first (ECAPA), else `422 voice_rejected`. A dub clones from
+  the first clip. Capabilities list `owner_voices` and
+  `limits.owner_voice_max_clips`; the request is published as
+  `contract/schemas/owner-voice.v1.schema.json`.
 
 ### Changed
 - Cancelling a dub (`DELETE /v1/dubbing/{id}`) stops its whole process group

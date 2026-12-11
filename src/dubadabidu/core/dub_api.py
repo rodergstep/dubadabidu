@@ -30,11 +30,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from dubadabidu.core import job as J
 from dubadabidu.core.languages import sources, targets
 
+
 # The wire API's version (routes, headers, status, errors). Minor bumps are
 # additive; hosts compare the major.
-API_VERSION = "1.1"
+API_VERSION = "1.2"
 RESULT_VERSION = 1
 EVENTS_VERSION = 1
+# The most clips an owner voice (POST /v1/voices/owner) may carry.
+OWNER_VOICE_MAX_CLIPS = 12
 
 # Fit verdicts. A host shows these to the reviewer; new ones may appear
 # within a major, so a host treats an unknown verdict as "needs a look".
@@ -57,6 +60,7 @@ ErrorCode = Literal[
     "bad_format",            # 422: transcript format_type not offered
     "idempotency_conflict",  # 409: same Idempotency-Key, different job
     "consent_rejected",      # 422: a voice's consent check failed
+    "voice_rejected",        # 422: an owner voice's clip check failed
     "timeout",               # 504
     "internal",              # 500
 ]
@@ -168,6 +172,7 @@ FEATURES = (
     "mux",                 # options.mux (video out)
     "compute",             # options.compute auto|local|remote
     "voice_library",       # /v1/voices with consent
+    "owner_voices",        # POST /v1/voices/owner: the owner's voice, several clips
     "result_segments",     # per-segment fit report in result.json
 )
 
@@ -180,7 +185,27 @@ def capabilities(server_version: str, max_body: int) -> Capabilities:
         languages={"source": list(sources()), "target": list(targets())},
         features=list(FEATURES),
         limits={"max_body_bytes": max_body, "id_max_len": 64,
-                "concurrent_dubs": 1})
+                "concurrent_dubs": 1,
+                "owner_voice_max_clips": OWNER_VOICE_MAX_CLIPS})
+
+
+# ---- voices: what a host sends to save the owner's voice -------------------
+
+class OwnerClip(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    file: str                          # wav/any audio, 6-12 s, absolute path
+    text: str = Field(min_length=1)    # exactly what is said in it
+
+
+class OwnerVoiceRequest(BaseModel):
+    """What POST /v1/voices/owner (and `voices add-owner`) take: the project
+    owner's own voice, from clips of their own recordings. clips[0] is the
+    main clip; the rest are kept with the voice for the host to choose from."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    name: str = Field(min_length=1, max_length=80)
+    language: str                      # the language spoken in the clips
+    clips: list[OwnerClip] = Field(min_length=1, max_length=OWNER_VOICE_MAX_CLIPS)
+
 
 
 # ---- events (dubadabidu dub --events) --------------------------------------
@@ -209,4 +234,5 @@ def schemas() -> dict[str, dict]:
         "capabilities.v1": Capabilities.model_json_schema(),
         "event.v1": Event.model_json_schema(),
         "error.v1": ErrorBody.model_json_schema(),
+        "owner-voice.v1": OwnerVoiceRequest.model_json_schema(),
     }

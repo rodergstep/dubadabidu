@@ -1,0 +1,54 @@
+{
+  "$defs": {
+    "OwnerClip": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "text"
+      ],
+      "title": "OwnerClip",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What POST /v1/voices/owner (and `voices add-owner`) take: the project\nowner's own voice, from clips of their own recordings. clips[0] is the\nmain clip; the rest are kept with the voice for the host to choose from.",
+  "properties": {
+    "clips": {
+      "items": {
+        "$ref": "#/$defs/OwnerClip"
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Clips",
+      "type": "array"
+    },
+    "language": {
+      "title": "Language",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "language",
+    "clips"
+  ],
+  "title": "OwnerVoiceRequest",
+  "type": "object"
+}
