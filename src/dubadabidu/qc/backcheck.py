@@ -121,13 +121,37 @@ def _norm(s: str, lang: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", "", s)).strip()
 
 
-def segment_wer(cfg: Config, spoken: str, wav: str | Path, lang: str) -> float:
-    """Number-normalized WER of one placed segment vs. the text TTS spoke."""
+def misheard_words(spoken: str, hyp: str, lang: str) -> list[str]:
+    """Words of `spoken` that never occur in `hyp`, both in _norm's domain,
+    in order and without repeats.
+
+    A bag check, not an alignment: what matters downstream is WHICH word the
+    listener (here, Whisper) could not find, and a word that is present but
+    misplaced is not a pronunciation problem. Feeds two retake levers in
+    qc.selection and workflows.autopilot: drop that word's stress mark on the
+    next take, and rewrite the line when every take loses the same word."""
+    heard = set(_norm(hyp, lang).split())
+    out: list[str] = []
+    for w in _norm(spoken, lang).split():
+        if w not in heard and w not in out:
+            out.append(w)
+    return out
+
+
+def segment_check(cfg: Config, spoken: str, wav: str | Path,
+                  lang: str) -> tuple[float, list[str]]:
+    """(WER, misheard words) of one wav vs. the text TTS spoke — one Whisper
+    pass for both."""
     from jiwer import wer
     if not spoken.strip():
-        return 1.0
+        return 1.0, []
     hyp = transcribe_wav(cfg, wav, lang)
-    return wer(_norm(spoken, lang), _norm(hyp, lang))
+    return wer(_norm(spoken, lang), _norm(hyp, lang)), misheard_words(spoken, hyp, lang)
+
+
+def segment_wer(cfg: Config, spoken: str, wav: str | Path, lang: str) -> float:
+    """Number-normalized WER of one placed segment vs. the text TTS spoke."""
+    return segment_check(cfg, spoken, wav, lang)[0]
 
 
 def run(cfg: Config, video: str, langs: list[str],

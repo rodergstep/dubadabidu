@@ -91,6 +91,10 @@ class Tts(_Block):
     reference_max_s: Number | None = None
     ru_stress: bool = False
     ru_stress_force: bool = False
+    # stress_key()s of words ESpeech reads WITHOUT their RUAccent mark. Set per
+    # take by qc.selection on a WER re-roll, never in a config file; synth_hash
+    # does not key on it because the take it shapes is never cached under it.
+    stress_unmark: tuple[str, ...] = ()
     variant_label: str | None = None
     best_of: int
     rank_takes: bool = True

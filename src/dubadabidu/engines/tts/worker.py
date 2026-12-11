@@ -82,13 +82,16 @@ def strip_acutes(text: str) -> str:
     return unicodedata.normalize("NFC", unicodedata.normalize("NFD", text).replace(ACUTE, ""))
 
 
-def prepare_text(engine: str, text: str, lang: str) -> str:
+def prepare_text(engine: str, text: str, lang: str,
+                 unmark: frozenset[str] = frozenset()) -> str:
     """ESpeech gets RUAccent's marks ALWAYS, not behind tts.ru_stress: it was
     trained on them, and they are what won the blind test. Any marks already
-    present (tts.ru_stress on) are replaced, never doubled."""
+    present (tts.ru_stress on) are replaced, never doubled. Words in `unmark`
+    (tts.stress_unmark, set by a WER re-roll) go without theirs."""
     if engine == "espeech" and lang == "ru":
-        from dubadabidu.core.text_norm import accent_ru
-        return unicodedata.normalize("NFC", acute_to_plus(accent_ru(strip_acutes(text))))
+        from dubadabidu.core.text_norm import accent_ru, unmark_stress
+        marked = unmark_stress(accent_ru(strip_acutes(text)), unmark)
+        return unicodedata.normalize("NFC", acute_to_plus(marked))
     return text
 
 
@@ -201,7 +204,7 @@ def synth(engine: str, text: str, lang: str, out: Path, t: Tts) -> None:
     native = out.with_name(out.stem + f".{engine}.wav")
     ref_wav, ref_text = t.reference(engine)
     sr = _worker(engine, python_for(engine, t)).call({
-        "text": prepare_text(engine, text, lang), "lang": lang, "out": str(native.resolve()),
+        "text": prepare_text(engine, text, lang, frozenset(t.stress_unmark)), "lang": lang, "out": str(native.resolve()),
         "ref_wav": str(Path(ref_wav).resolve()),
         "ref_text": strip_acutes(ref_text)})
     log.debug("%s wrote %s at %d Hz", engine, native.name, sr)

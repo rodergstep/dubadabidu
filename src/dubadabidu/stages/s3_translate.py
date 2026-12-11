@@ -277,6 +277,62 @@ def shorten(cfg: Config, lang: str, text_src: str, text: str, max_chars: int,
         return []
 
 
+_REPHRASE_SCHEMA = {
+    "type": "object",
+    "properties": {"text": {"type": "string"}},
+    "required": ["text"],
+}
+
+
+def rephrase_avoiding(cfg: Config, lang: str, text_src: str, text: str,
+                      avoid: list[str]) -> str | None:
+    """Rewrite one line so it no longer contains the words in `avoid`, or None.
+
+    The text-side fix for a word back-transcription loses in EVERY take
+    (workflows.autopilot). Fresh takes cannot reach it: when Whisper hears the
+    same wrong thing each time, the word itself is hard to hear in that voice,
+    and a listener will miss it too. Same idea as _avoid_block, but per segment
+    and driven by ASR rather than by a listener's marks.
+
+    None when the endpoint is unavailable, the call fails, or the answer still
+    contains an avoided word — the caller then keeps the line and escalates."""
+    from dubadabidu.core.text_norm import stress_key
+    from dubadabidu.qc.stress_words import tokenize
+    tcfg = cfg.translation
+    key = os.environ.get(tcfg.api_key_env)
+    if not key:
+        log.warning("%s not set — cannot rephrase around misheard words",
+                    tcfg.api_key_env)
+        return None
+    from openai import OpenAI
+    client = OpenAI(base_url=tcfg.base_url, api_key=key)
+    sysmsg = (
+        f"You fix dubbing lines for a painting course voice-over.\n"
+        f"Speech recognition keeps mishearing some words of this "
+        f"{lang_name(lang)} line in the synthetic voice, so a viewer may "
+        f"mishear them too. Rewrite the line so none of the listed words "
+        f"appears: use a DIFFERENT, clearly audible word or restructure the "
+        f"phrase. Another case or number of the same word does not count. "
+        f"Keep the exact instructional meaning of the "
+        f"{lang_name(cfg.source_language)} source, keep about the same "
+        f"length, and change nothing else. Natural spoken {lang_name(lang)}.\n"
+        f'Output STRICT JSON: {{"text":"..."}}')
+    user = json.dumps({"source": text_src, "current": text, "avoid": avoid},
+                      ensure_ascii=False)
+    try:
+        data = llm.chat(client, tcfg, sysmsg, user, retries=1,
+                        schema=_REPHRASE_SCHEMA)
+    except Exception as e:
+        log.warning("rephrase failed (%s); keeping the line", e)
+        return None
+    new = str(data.get("text", "")).strip()
+    banned = {stress_key(w) for w in avoid}
+    if not new or new == text or banned & {stress_key(w) for w in tokenize(new)}:
+        log.warning("rephrase did not remove %s; keeping the line", avoid)
+        return None
+    return new
+
+
 def _adequacy(ask, shared: str, batch: list, src: str, lang: str, flag: int,
               tcfg: Translation) -> None:
     """LLM-judge each FINAL translation against its source; store
