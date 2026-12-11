@@ -10,7 +10,7 @@
   dubadabidu report input/a.mp4              # per-language fit/QC summary table
   dubadabidu dub job.json --events -         # voice approved text (core/job.py)
   dubadabidu serve [--port 8765]             # local ElevenLabs-shaped API (cli/server.py)
-  dubadabidu voices list|add|rm|statement    # consent-gated voice library
+  dubadabidu voices list|add|add-owner|rm|statement  # voice library
 """
 from __future__ import annotations
 import logging, subprocess, sys
@@ -282,9 +282,9 @@ def main() -> None:
 
 
 def voices_cmd(cfg, rest: list[str], ap) -> int:
-    """voices list | statement <name> <lang> | add <request.json> | rm <id>.
-    Prints JSON on stdout. `add` exits 2 with {"rejected": [...]} when the
-    consent gate refuses."""
+    """voices list | statement <name> <lang> | add <request.json> |
+    add-owner <request.json> | rm <id>. Prints JSON on stdout. `add` and
+    `add-owner` exit 2 with {"rejected": [...]} when a check refuses."""
     import json
     from dubadabidu.review import voices
     task = rest[0] if rest else "list"
@@ -294,16 +294,18 @@ def voices_cmd(cfg, rest: list[str], ap) -> int:
     if task == "statement" and len(rest) == 3:
         print(voices.statement(rest[1], rest[2]))
         return 0
-    if task == "add" and len(rest) == 2:
+    if task in ("add", "add-owner") and len(rest) == 2:
         from pydantic import ValidationError
+        model, add = ((voices.VoiceRequest, voices.add) if task == "add"
+                      else (voices.OwnerVoiceRequest, voices.add_owner))
         try:
-            req = voices.VoiceRequest.model_validate_json(
+            req = model.model_validate_json(
                 Path(rest[1]).read_text(encoding="utf-8"))
         except (OSError, ValidationError) as e:
             print(json.dumps({"rejected": [str(e)]}, ensure_ascii=False))
             return 2
         try:
-            rec = voices.add(cfg, req)
+            rec = add(cfg, req)
         except voices.Rejected as e:
             print(json.dumps({"rejected": e.reasons}, ensure_ascii=False))
             return 2
@@ -311,7 +313,8 @@ def voices_cmd(cfg, rest: list[str], ap) -> int:
         return 0
     if task in ("rm", "remove") and len(rest) == 2:
         return 0 if voices.remove(rest[1]) else 1
-    ap.error("voices list | statement <name> <lang> | add <request.json> | rm <id>")
+    ap.error("voices list | statement <name> <lang> | add <request.json> | "
+             "add-owner <request.json> | rm <id>")
     return 2
 
 

@@ -27,9 +27,13 @@ if sys.argv[1] == "voices":
     if req["name"] == "Bad":
         print(json.dumps({"rejected": ["does not read the statement"]}))
         sys.exit(2)
+    if req["name"] == "Guest":
+        print(json.dumps({"rejected": ["clip 2 does not sound like the main clip"]}))
+        sys.exit(2)
     d = Path("voices") / "0123456789abcdef"
     d.mkdir(parents=True)
     rec = {"voice_id": "0123456789abcdef", "name": req["name"],
+           "category": "owner" if sys.argv[2] == "add-owner" else "cloned",
            "created_at": "1"}
     (d / "voice.json").write_text(json.dumps(rec))
     print(json.dumps(rec))
@@ -261,6 +265,35 @@ def test_a_refused_consent_is_a_422_with_reasons(api) -> None:
     assert code == 422
     assert json.loads(body)["detail"] == {"status": "consent_rejected",
                                           "reasons": ["does not read the statement"]}
+
+
+def _owner_req(tmp: Path, name: str = "Roman") -> dict:
+    clips = []
+    for i in range(2):
+        (tmp / f"o{i}.wav").write_bytes(b"x")
+        clips.append({"file": str(tmp / f"o{i}.wav"), "text": f"речення {i}"})
+    return {"name": name, "language": "uk", "clips": clips}
+
+
+def test_an_owner_voice_needs_no_consent_recording(api) -> None:
+    base, tmp = api
+    code, body, _ = call(base, "POST", "/v1/voices/owner", _owner_req(tmp))
+    assert code == 200, body
+    assert json.loads(body)["category"] == "owner"
+
+
+def test_an_owner_voice_refusal_and_bad_requests(api) -> None:
+    base, tmp = api
+    code, body, _ = call(base, "POST", "/v1/voices/owner", _owner_req(tmp, "Guest"))
+    assert code == 422
+    assert json.loads(body)["detail"]["status"] == "voice_rejected"
+    rel = _owner_req(tmp)
+    rel["clips"][1]["file"] = "o1.wav"
+    code, body, _ = call(base, "POST", "/v1/voices/owner", rel)
+    assert code == 422 and json.loads(body)["detail"]["status"] == "bad_path"
+    code, _, _ = call(base, "POST", "/v1/voices/owner",
+                      {"name": "R", "language": "uk", "clips": []})
+    assert code == 422
 
 
 # ---- contract 1.1: capabilities, idempotency, error codes, progress ----

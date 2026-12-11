@@ -1,0 +1,8 @@
+{
+  "detail": {
+    "status": "voice_rejected",
+    "reasons": [
+      "clip 2 does not sound like the main clip (similarity 0.31 < 0.5)"
+    ]
+  }
+}

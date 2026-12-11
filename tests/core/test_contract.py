@@ -69,6 +69,11 @@ def test_error_fixtures(p: Path) -> None:
         assert body.detail["status"] in A.ERROR_CODES
 
 
+@pytest.mark.parametrize("p", sorted((FIX / "voices").glob("*.json")), ids=lambda p: p.name)
+def test_owner_voice_fixtures(p: Path) -> None:
+    A.OwnerVoiceRequest.model_validate(load(p))
+
+
 def test_event_fixtures() -> None:
     for line in (FIX / "events" / "run.jsonl").read_text(encoding="utf-8").splitlines():
         A.Event.model_validate(json.loads(line))

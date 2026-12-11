@@ -24,6 +24,9 @@ thing, so a client written against one is easy to point at the other:
     GET    /v1/voices/{voice_id}             -> record
     POST   /v1/voices/add                    body: review/voices.VoiceRequest, JSON
                                              -> record, or 422 with the reasons
+    POST   /v1/voices/owner                  body: review/voices.OwnerVoiceRequest:
+                                             the owner's own voice, 1-12 clips
+                                             -> record, or 422 voice_rejected
     DELETE /v1/voices/{voice_id}             forget the voice and its recordings
 
     status = {"dubbing_id", "name", "status": "dubbing" | "dubbed" | "failed",
@@ -528,27 +531,31 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
                 self._error(422, f"body is not JSON: {e}", "bad_body")
                 return None
 
-        def _add_voice(self) -> None:
+        def _add_voice(self, owner: bool = False) -> None:
             data = self._body()
             if data is None:
                 return
+            model = voices.OwnerVoiceRequest if owner else voices.VoiceRequest
             try:
-                req = voices.VoiceRequest.model_validate(data)
+                req = model.model_validate(data)
             except ValidationError as e:
                 return self._json(422, {"detail": _validation_detail(e)})
-            if not (Path(req.sample).is_absolute() and Path(req.consent).is_absolute()):
-                return self._error(422, "sample and consent must be absolute paths",
-                                   "bad_path")
+            paths = ([c.file for c in req.clips] if owner
+                     else [req.sample, req.consent])
+            if not all(Path(p).is_absolute() for p in paths):
+                return self._error(422, "clips, sample and consent must be "
+                                   "absolute paths", "bad_path")
             # the checks load Whisper and ECAPA: in their own process, like a dub
             with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
                                              encoding="utf-8") as fh:
                 fh.write(req.model_dump_json())
             try:
-                out = subprocess.run([*api.runner.cli, "voices", "add", fh.name],
+                out = subprocess.run([*api.runner.cli, "voices",
+                                      "add-owner" if owner else "add", fh.name],
                                      capture_output=True, text=True,
                                      timeout=VOICE_ADD_TIMEOUT_S)
             except subprocess.TimeoutExpired:
-                return self._error(504, "the consent check timed out", "timeout")
+                return self._error(504, "the voice check timed out", "timeout")
             finally:
                 os.unlink(fh.name)
             try:
@@ -558,9 +565,10 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             if out.returncode == 0 and isinstance(res, dict):
                 return self._json(200, res)
             if out.returncode == 2 and isinstance(res, dict):
-                return self._json(422, {"detail": {"status": "consent_rejected",
+                code = "voice_rejected" if owner else "consent_rejected"
+                return self._json(422, {"detail": {"status": code,
                                                    "reasons": res["rejected"]}})
-            return self._error(500, "the consent check failed: "
+            return self._error(500, "the voice check failed: "
                                + (out.stderr or out.stdout)[-800:], "internal")
 
         def do_POST(self) -> None:
@@ -569,6 +577,8 @@ def make_handler(api: Api) -> type[BaseHTTPRequestHandler]:
             parts, _ = self._route()
             if parts == ["v1", "voices", "add"]:
                 return self._add_voice()
+            if parts == ["v1", "voices", "owner"]:
+                return self._add_voice(owner=True)
             if parts != ["v1", "dubbing"]:
                 return self._error(404, "no such route", "not_found")
             key = self.headers.get("Idempotency-Key")

@@ -17,6 +17,14 @@ cosine). Both must pass, or nothing is stored. What is stored, under
 measurements, so the evidence travels with the voice. `resolve()` re-checks
 the hashes every time a dub uses the voice.
 
+Owner voices (`add_owner()`) are the project owner's own voice, saved once
+and reused for every video: up to MAX_OWNER_CLIPS clips cut from the owner's
+own recordings, the first one the main clip a dub clones from. They need no
+consent recording, because the owner could already point a job at any clip
+of their own (job.voice.reference_wav); what is checked is that every clip
+sounds like the main one (ECAPA cosine), so a guest's line cut by mistake
+does not end up in the owner's voice.
+
 This is a guard against casual misuse (cloning someone from a YouTube clip),
 not proof of identity: a person who can record the target saying the
 statement can pass it. Deleting a voice deletes its recordings.
@@ -36,6 +44,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from dubadabidu.core.config.schema import Config
+from dubadabidu.core.dub_api import OWNER_VOICE_MAX_CLIPS, OwnerClip, OwnerVoiceRequest
 
 VOICES_DIR = "voices"
 SAMPLE_MIN_S, SAMPLE_MAX_S = 6.0, 12.0
@@ -68,6 +77,9 @@ class VoiceRequest(BaseModel):
     sample: str                        # wav/any audio, 6-12 s, absolute path
     sample_text: str = Field(min_length=1)
     consent: str                       # the statement, read by the same speaker
+
+
+MAX_OWNER_CLIPS = OWNER_VOICE_MAX_CLIPS
 
 
 class Rejected(Exception):
@@ -189,6 +201,56 @@ def add(cfg: Config, req: VoiceRequest, root: Path | str = ".",
     return record
 
 
+def add_owner(cfg: Config, req: OwnerVoiceRequest, root: Path | str = ".",
+              checks: Checks = REAL) -> dict:
+    """Store the owner's own voice; returns its record. Raises Rejected
+    (nothing stored) when a clip is missing, too short or too long, or does
+    not sound like the main clip."""
+    del cfg  # no transcription here; kept for the same shape as add()
+    reasons: list[str] = []
+    for i, c in enumerate(req.clips):
+        if not Path(c.file).is_file():
+            reasons.append(f"clip {i + 1} not found: {c.file}")
+    if reasons:
+        raise Rejected(reasons)
+    durs = [float(checks.duration(c.file)) for c in req.clips]
+    sims = [1.0] + [float(checks.similarity(req.clips[0].file, c.file))
+                    for c in req.clips[1:]]
+    for i, (dur, sim) in enumerate(zip(durs, sims, strict=True)):
+        if not SAMPLE_MIN_S <= dur <= SAMPLE_MAX_S:
+            reasons.append(f"clip {i + 1} is {dur:.1f} s; it must be "
+                           f"{SAMPLE_MIN_S:.0f}-{SAMPLE_MAX_S:.0f} s")
+        if sim < MIN_SPEAKER_SIM:
+            reasons.append(f"clip {i + 1} does not sound like the main clip "
+                           f"(similarity {sim:.2f} < {MIN_SPEAKER_SIM})")
+    if reasons:
+        raise Rejected(reasons)
+
+    voice_id = uuid.uuid4().hex[:16]
+    d = library(root) / voice_id
+    d.mkdir(parents=True)
+    clips = []
+    try:
+        for i, c in enumerate(req.clips):
+            name = "sample.wav" if i == 0 else f"clip_{i:02d}.wav"
+            _to_wav(c.file, d / name)
+            clips.append({"file": name, "text": c.text, "duration": round(durs[i], 2),
+                          "similarity": round(sims[i], 3), "sha256": _sha256(d / name)})
+    except Exception:
+        shutil.rmtree(d, ignore_errors=True)
+        raise
+    record = {
+        "voice_id": voice_id, "name": req.name, "category": "owner",
+        "language": req.language,
+        "created_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "sample": clips[0], "clips": clips,
+        "thresholds": {"min_similarity": MIN_SPEAKER_SIM},
+    }
+    (d / "voice.json").write_text(json.dumps(record, ensure_ascii=False, indent=2),
+                                  encoding="utf-8")
+    return record
+
+
 _ID = re.compile(r"^[0-9a-f]{16}$")
 
 
@@ -223,11 +285,15 @@ def resolve(voice_id: str, root: Path | str = ".") -> dict:
     if v is None:
         raise SystemExit(f"voice {voice_id} is not in the library")
     d = library(root) / voice_id
-    for part in ("sample", "consent"):
-        f = d / v[part]["file"]
-        if not f.exists() or _sha256(f) != v[part]["sha256"]:
-            raise SystemExit(f"voice {voice_id}: {part} recording is missing or "
-                             f"changed since consent was checked; add it again")
+    if v.get("category") == "owner":
+        stored = [(f"clip {c['file']}", c) for c in v["clips"]]
+    else:
+        stored = [(part, v[part]) for part in ("sample", "consent")]
+    for label, part in stored:
+        f = d / part["file"]
+        if not f.exists() or _sha256(f) != part["sha256"]:
+            raise SystemExit(f"voice {voice_id}: {label} recording is missing or "
+                             f"changed since it was checked; add it again")
     return {"reference_wav": str((d / v["sample"]["file"]).resolve()),
             "reference_text": v["sample"]["text"],
             "engine_reference": {}}
@@ -240,5 +306,6 @@ def own_reference_overrides(reference_wav: str, reference_text: str | None) -> d
             "engine_reference": {}}
 
 
-__all__ = ["Rejected", "VoiceRequest", "add", "all_voices",
+__all__ = ["OwnerClip", "OwnerVoiceRequest", "Rejected", "VoiceRequest",
+           "add", "add_owner", "all_voices",
            "get", "remove", "resolve", "statement"]

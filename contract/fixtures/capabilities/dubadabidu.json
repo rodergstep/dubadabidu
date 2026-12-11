@@ -1,7 +1,7 @@
 {
   "name": "dubadabidu",
   "server_version": "1.1.0",
-  "api_version": "1.1",
+  "api_version": "1.2",
   "job_versions": [
     1
   ],
@@ -35,11 +35,13 @@
     "mux",
     "compute",
     "voice_library",
+    "owner_voices",
     "result_segments"
   ],
   "limits": {
     "max_body_bytes": 33554432,
     "id_max_len": 64,
-    "concurrent_dubs": 1
+    "concurrent_dubs": 1,
+    "owner_voice_max_clips": 12
   }
 }
