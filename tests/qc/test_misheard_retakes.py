@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import struct
+import sys
 import wave
 from pathlib import Path
 
@@ -178,6 +179,10 @@ def test_rephrase_answer_still_containing_the_word_is_refused(
         monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = settings()
     monkeypatch.setenv(cfg.translation.api_key_env, "test-key")
+    # CI installs no openai; the client is never used once llm.chat is stubbed
+    import types
+    monkeypatch.setitem(sys.modules, "openai",
+                        types.SimpleNamespace(OpenAI=lambda **k: None))
     answers = iter([{"text": "Put on your Mitts now"}, {"text": "Put on your mittens"}])
     monkeypatch.setattr(S3.llm, "chat", lambda *a, **k: next(answers))
     assert S3.rephrase_avoiding(cfg, "en", "src", "Put on your mitts", ["mitts"]) is None
