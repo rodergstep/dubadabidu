@@ -216,7 +216,7 @@ def add_owner(cfg: Config, req: OwnerVoiceRequest, root: Path | str = ".",
     durs = [float(checks.duration(c.file)) for c in req.clips]
     sims = [1.0] + [float(checks.similarity(req.clips[0].file, c.file))
                     for c in req.clips[1:]]
-    for i, (dur, sim) in enumerate(zip(durs, sims)):
+    for i, (dur, sim) in enumerate(zip(durs, sims, strict=True)):
         if not SAMPLE_MIN_S <= dur <= SAMPLE_MAX_S:
             reasons.append(f"clip {i + 1} is {dur:.1f} s; it must be "
                            f"{SAMPLE_MIN_S:.0f}-{SAMPLE_MAX_S:.0f} s")
