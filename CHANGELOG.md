@@ -25,6 +25,14 @@ live in `ledger/runs.jsonl`. This file records what changed in the software.
   consent statement naming themselves and ECAPA matches that recording to the
   sample. Jobs use it by `voice.voice_id`; the recordings' hashes are
   re-checked on every dub.
+- Per-word back-transcription on WER re-rolls: each verified take records
+  the words Whisper could not find (`tr.takes[].misheard`). On ESpeech ru the
+  next take drops the RUAccent mark from those words (`tr.takes[].unmarked`),
+  never from words in `stress_lexicon_ru.json`. When every take of a re-roll
+  loses the same word, the autopilot rewrites that line around it once
+  (`s3_translate.rephrase_avoiding`, recorded as `tr.rephrased`) and gives it
+  another round instead of marking it stuck; off where `fit.llm_shorten` is.
+  Neither lever has been checked by ear yet.
 
 ### Fixed
 - A job or voice with its own reference clip now empties

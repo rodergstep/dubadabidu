@@ -15,13 +15,23 @@ from pathlib import Path
 
 from dubadabidu.engines import tts
 from dubadabidu.core.manifest import resolve_engine
-from dubadabidu.core.config.schema import Config, EvalWeights, Tts
+from dubadabidu.core.config.schema import Config, EvalWeights, Tts, derive
 
 log = logging.getLogger("dubadabidu.tts")   # same logger as before the move
 
 
 PACE_TOL = 0.35        # |dur/target - 1| that zeroes the pace term
 FIT_SLACK = 1.10       # takes within target*this count as "fitting the slot"
+
+
+def _never_unmark(lang: str) -> frozenset[str]:
+    """Words whose stress mark stays on whatever Whisper hears: the ones the
+    listener marked mis-stressed (ledger/stress_lexicon_<lang>.json). For
+    those the mark is the fix, and Whisper cannot hear stress — `за́мок` and
+    `замо́к` transcribe alike — so a miss there says nothing about the mark."""
+    from dubadabidu.core.text_norm import stress_key
+    from dubadabidu.qc.stress_words import load_avoid_list
+    return frozenset(stress_key(w) for w, _ in load_avoid_list(lang))
 
 
 def _f0_delivered(cand: Path) -> float:
@@ -202,6 +212,15 @@ def synth_best_of(text: str, lang: str, out: Path, t: Tts,
     early_mos = float(t.early_accept_mos)   # worst-3s window scores low
     early_sim = float(t.early_accept_sim)
     min_f0st = float(t.min_f0st)
+    # Per-word mark drop (ESpeech ru, WER re-roll only): a word the previous
+    # take lost goes without its RUAccent mark on the next one. RUAccent is
+    # wrong on 2-3% of words, and a wrong mark is read confidently wrong; the
+    # unmarked word gets the engine's own guess instead. Never for words the
+    # listener marked (_never_unmark).
+    unmarking = wer_max is not None and engine == "espeech" and lang == "ru"
+    protected = _never_unmark(lang) if unmarking else frozenset()
+    unmark: set[str] = set()
+    t_take = t
 
     def _early_ok(m: dict) -> bool:
         return early_accept_ok(m, early_mos, early_sim, min_f0st,
@@ -218,9 +237,19 @@ def synth_best_of(text: str, lang: str, out: Path, t: Tts,
             if ref_emb is not None:
                 m["sim"] = round(cosine(ref_emb, ecapa_embed(cand)), 3)
         if wer_max is not None:
-            from dubadabidu.qc.backcheck import segment_wer
-            m["wer"] = round(segment_wer(verify_cfg, verify_text, cand, lang), 3)
+            from dubadabidu.qc.backcheck import segment_check
+            w, misheard = segment_check(verify_cfg, verify_text, cand, lang)
+            m["wer"] = round(w, 3)
+            m["misheard"] = misheard
+        if t_take.stress_unmark:
+            m["unmarked"] = list(t_take.stress_unmark)
         return m
+
+    def _next_take_cfg(m: dict) -> Tts:
+        if not unmarking:
+            return t
+        unmark.update(w for w in m.get("misheard", []) if w not in protected)
+        return derive(t, stress_unmark=tuple(sorted(unmark))) if unmark else t
 
     # Sweep leftovers from a previous ATTEMPT at this exact segment (a run that
     # died mid-best-of, or one that rolled more takes than the current best_of).
@@ -242,9 +271,10 @@ def synth_best_of(text: str, lang: str, out: Path, t: Tts,
         # way to notice. Only --force cleared it. `out` is now created by exactly
         # one operation: the atomic rename of the winner, below.
         cand = out.with_name(f"{out.stem}_take{take}.wav")
-        tts.synthesize(text, lang, cand, t)
+        tts.synthesize(text, lang, cand, t_take)
         m = _measure(cand)
         takes.append((cand, m))
+        t_take = _next_take_cfg(m)
         if not ranked and m["mos_min"] >= threshold \
                 and (wer_max is None or m["wer"] <= wer_max):
             break
@@ -270,8 +300,9 @@ def synth_best_of(text: str, lang: str, out: Path, t: Tts,
                 (tk[1].get("f0st", 0.0) for tk in takes), default=0.0) < min_f0st:
             rr += 1
             cand = out.with_name(f"{out.stem}_reroll{rr}.wav")
-            tts.synthesize(text, lang, cand, t)
+            tts.synthesize(text, lang, cand, t_take)
             takes.append((cand, _measure(cand)))
+            t_take = _next_take_cfg(takes[-1][1])
             best_f0 = max(tk[1].get("f0st", 0.0) for tk in takes)
             log.info("monotony re-roll %d/%d for %r (best f0st %.2f, floor %.2f)",
                      rr, reroll_max, text[:40], best_f0, min_f0st)

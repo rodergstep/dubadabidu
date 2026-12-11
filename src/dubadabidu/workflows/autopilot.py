@@ -234,6 +234,65 @@ def _reroll(cfg: Config, video: str, lang: str, ids: list[str],
         s8_mux.run(cfg, video, [lang])
 
 
+def systematic_misheard(tr: dict) -> list[str]:
+    """Words of tr["text"] that back-transcription lost in EVERY verified take
+    of the last re-roll, as written in the text.
+
+    Needs two takes at least: one miss can be the dice, a miss in all of them
+    is the word. Only words that occur in the text as written count — a number
+    the voice spelled out is not something a rewrite can route around."""
+    from dubadabidu.core.text_norm import stress_key
+    from dubadabidu.qc.stress_words import tokenize
+    runs = [set(m["misheard"]) for m in tr.get("takes") or [] if "misheard" in m]
+    if len(runs) < 2:
+        return []
+    always = set.intersection(*runs)
+    out: list[str] = []
+    for w in tokenize(tr.get("text", "")):
+        if stress_key(w) in always and w not in out:
+            out.append(w)
+    return out
+
+
+def _rephrase_systematic(cfg: Config, video: str, lang: str,
+                         ids: list[str]) -> list[str]:
+    """Rewrite the still-WER-bad segments among `ids` whose takes all lost the
+    same word; returns the ids rewritten. Once per segment (tr.rephrased).
+
+    Off where s5 may not rewrite either (fit.llm_shorten false, i.e. a dub job
+    whose text was approved upstream): an unreviewed rewrite must not reach
+    the audio there."""
+    if not cfg.fit.llm_shorten:
+        return []
+    thr = cfg.qc.wer_flag_threshold
+    man = M.load(cfg, video)
+    done = []
+    for u in man["utterances"]:
+        tr = u["tr"][lang]
+        if (u["id"] not in ids or tr.get("rephrased")
+                or tr.get("human_verdict") == "accept"
+                or tr.get("qc_wer", 0) <= thr):
+            continue
+        words = systematic_misheard(tr)
+        if not words:
+            continue
+        new = s3_translate.rephrase_avoiding(cfg, lang, u["text_src"],
+                                             tr["text"], words)
+        if new is None:
+            continue
+        log.info("%s/%s: every take lost %s — rephrased %r -> %r",
+                 u["id"], lang, words, tr["text"], new)
+        tr["rephrased"] = {"from": tr["text"], "avoid": words}
+        tr["text"] = new
+        # the shorter variants were cut from the OLD line; s5 asks for fresh
+        # ones if the new line overruns its slot
+        tr.pop("variants", None)
+        done.append(u["id"])
+    if done:
+        M.save(cfg, video, man)
+    return done
+
+
 def _log_fix(entry: str) -> None:
     header = "# FIXES — autopilot playbook (symptom -> fix -> outcome)\n\n"
     if not FIXES.exists():
@@ -299,12 +358,23 @@ def run(cfg: Config, video: str, langs: list[str],
             _ensure_qc(cfg, video, lang)
             row, fails = _assess(cfg, video, lang, accept)
             newly_stuck = _stuck_after(cfg, video, lang, bad, prev)
+            # A word lost in every take is the TEXT's problem, so fresh dice
+            # will not help but a rewrite can: those segments get one more
+            # round on new wording instead of being marked stuck. Only while a
+            # round is left: new text with no round to re-voice it would ship
+            # subtitles that disagree with the audio.
+            room = rounds < int(budget["max_reroll_rounds"])
+            rephrased = (_rephrase_systematic(cfg, video, lang, bad)
+                         if fails and room else [])
+            newly_stuck -= set(rephrased)
             stuck |= newly_stuck
             _log_fix(f"- {name}/{lang} round {rounds}: re-rolled {bad} for "
                      f"{sorted(before)} -> "
                      f"{'PASS' if not fails else 'still: ' + '; '.join(fails)}"
                      + (f" (no progress, now stuck: {sorted(newly_stuck)})"
-                        if newly_stuck else ""))
+                        if newly_stuck else "")
+                     + (f" (rephrased around misheard words: {rephrased})"
+                        if rephrased else ""))
 
         verdict = "PASS" if not fails else "ESCALATE"
         escalations = _escalations(fails) if fails else []

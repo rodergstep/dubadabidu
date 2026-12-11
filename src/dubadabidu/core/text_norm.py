@@ -32,6 +32,7 @@ input, bump the version.
 from __future__ import annotations
 import logging
 import re
+import unicodedata
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -191,6 +192,41 @@ def lower_title_ru(text: str) -> str:
 def plus_to_acute(text: str) -> str:
     """RUAccent plus notation -> combining acute after the stressed vowel."""
     return _PLUS.sub("\\1" + ACUTE, text)
+
+
+# A word as the stress marker writes it: letters with combining acutes inside.
+# A hyphen splits, as it does in qc.backcheck._norm, so the two sides agree on
+# what one word is.
+_MARKED_WORD = re.compile(r"[^\W\d_](?:[^\W\d_]|" + ACUTE + r")*")
+
+
+def stress_key(word: str) -> str:
+    """The form a word is compared in when deciding whether to unmark it:
+    lower case, no acute, ё folded into е. That is exactly the domain
+    qc.backcheck._norm puts a Russian word in, so a word Whisper could not find
+    names the same key here."""
+    w = unicodedata.normalize("NFD", word.lower()).replace(ACUTE, "")
+    return unicodedata.normalize("NFC", w).replace("ё", "е")
+
+
+def unmark_stress(text: str, keys: frozenset[str]) -> str:
+    """`text` with the acutes removed from every word whose stress_key is in
+    `keys`; every other word keeps its mark.
+
+    The per-word retake lever (qc.selection): a marked word that back-
+    transcription could not find is retried without its mark, because a wrong
+    RUAccent mark is spoken confidently wrong and a missing one leaves the
+    engine its own guess. Words the listener marked mis-stressed are never in
+    `keys` — the caller filters them out."""
+    if not keys:
+        return text
+    def _one(m: re.Match[str]) -> str:
+        w = m.group(0)
+        return w.replace(ACUTE, "") if stress_key(w) in keys else w
+    # NFC, not NFD: NFD would split й and ё into a letter plus a combining
+    # mark the word pattern does not accept, cutting `край` in two. Cyrillic
+    # has no precomposed acute vowels, so the acute stays a separate code point.
+    return _MARKED_WORD.sub(_one, unicodedata.normalize("NFC", text))
 
 
 def accent_ru(text: str) -> str:
